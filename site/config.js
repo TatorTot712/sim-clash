@@ -29,7 +29,7 @@ window.SIMCLASH_SITE = {
   // domain itself is set in the repository's Pages settings, not here.
   domain: 'simclashgolf.com',
   downloadUrl: 'https://github.com/robertjackson-engage/sim-clash/releases/latest/download/Sim-Clash-Setup.exe',
-  downloadSize: 'about 165 MB',
+  downloadSize: 'about 192 MB',
   youtubeUrl: '',
   release: '1.0.0-beta.4',
   // Visit counting, off while this is ''. Set it to a GoatCounter site code (the "simclash" in
