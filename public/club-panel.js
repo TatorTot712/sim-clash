@@ -6,6 +6,8 @@
 // The sketch is the club from above: the target straight up, the path (blue arrow) and
 // the face (red) drawn three times their angle so a 2-degree path reads at a glance.
 
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESC[c]);
 const DEG = Math.PI / 180;
@@ -60,7 +62,7 @@ export function renderClubPanel(el, d, { clubName = '' } = {}) {
     ? `<div class="cp-row"><span class="lbl">SMASH</span><b>${d.smash.toFixed(2)}</b><em></em>${strikeDot(d)}</div>`
     : (d.impact ? `<div class="cp-row"><span class="lbl">STRIKE</span><b></b><em></em>${strikeDot(d)}</div>` : '');
   const parts = [];
-  if (d.clubSpeed != null) parts.push(`club <b>${d.clubSpeed.toFixed(1)}</b> mph`);
+  if (d.clubSpeed != null) parts.push(`club <b>${U.mph(d.clubSpeed, 1).toFixed(1)}</b> ${U.mphWord()}`);   // v5:units
   if (d.attack) parts.push(`attack <b>${fmt(d.attack.v)}°</b>`);
   if (d.dynamicLoft) parts.push(`loft <b>${fmt(d.dynamicLoft.v)}°</b>`);
   el.innerHTML = `

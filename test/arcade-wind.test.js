@@ -410,3 +410,53 @@ test('a match on the course that is loaded: the day\'s wind as it is, read again
   match.abort(g);
   assert.equal(g.conditions, day);
 });
+
+test('v6 in the arcade every hole of every course gets its own roll: the Classics from their stages, a real course round the day', () => {
+  const { holeRange, DAY_SPREAD_MPH } = require('../lib/arcade-wind');
+  // the three-hole Arcade Classics: each hole is a stage, with the stage's own range
+  const classics = { ...realCourse(), name: 'Arcade Classics', arcade: { id: 'arcade-classics', formatVersion: 1, holes: ['lagoon-island', 'canyon-run', 'lighthouse-point'] },
+    holes: [0, 1, 2].map((i) => ({ ref: i + 1, par: 3, tee: [0, 0], pin: [i * 50, 300], lengthYd: 330 })) };
+  const ranges = { 'lagoon-island': { min: 2, max: 9 }, 'canyon-run': { min: 5, max: 14 }, 'lighthouse-point': { min: 10, max: 22 } };
+  const stageRange = (id) => ranges[id] || null;
+  const g = newGame(classics);
+  g.setConditions({ preset: 'links' });
+  const day = g.conditions;
+  const keeper = createStageWind({ game: g, random: seededRandom(7), everyCourse: () => true, stageRange });
+  const seen = [];
+  for (let hole = 0; hole < 3; hole++) {
+    const w = keeper.roll();
+    const r = ranges[classics.arcade.holes[hole]];
+    assert.ok(w && w.rolled && w.mph >= r.min && w.mph <= r.max, `hole ${hole + 1}: ${w && w.mph} inside ${r.min} to ${r.max}`);
+    assert.deepEqual([w.min, w.max], [r.min, r.max]);
+    assert.deepEqual([g.conditions.windMph, g.conditions.windFromDeg, g.conditions.gustMph], [w.mph, w.dirDeg, 0]);
+    assert.equal(g.conditions.tempF, day.tempF, 'the rest of the day stays');
+    seen.push(w);
+    if (hole < 2) g.nextHole();
+  }
+  assert.equal(new Set(seen.map((w) => `${w.mph}/${w.dirDeg}`)).size, 3, 'three holes, three winds');
+  assert.equal(keeper.day, day, 'the day\'s conditions are held aside');
+  // a real course: round the day's wind, the same seeding
+  const r2 = newGame(realCourse());
+  r2.setConditions({ windMph: 10, windFromDeg: 90 });
+  const k2 = createStageWind({ game: r2, random: seededRandom(7), everyCourse: () => true });
+  const w1 = k2.roll();
+  assert.deepEqual([w1.min, w1.max], [10 - DAY_SPREAD_MPH, 10 + DAY_SPREAD_MPH]);
+  r2.nextHole();
+  const w2 = k2.roll();
+  assert.ok(w2.mph >= 7 && w2.mph <= 13);
+  assert.notDeepEqual([w1.mph, w1.dirDeg], [w2.mph, w2.dirDeg]);
+  // the same seed rolls the same winds
+  const r3 = newGame(realCourse());
+  r3.setConditions({ windMph: 10, windFromDeg: 90 });
+  const again = createStageWind({ game: r3, random: seededRandom(7), everyCourse: () => true }).roll();
+  assert.deepEqual([again.mph, again.dirDeg], [w1.mph, w1.dirDeg]);
+  // a calm day: 0 to 3; a course with its own arcade range: that
+  assert.deepEqual(holeRange(realCourse(), 0, { windMph: 0 }), { min: 0, max: 3 });
+  assert.deepEqual(holeRange({ ...realCourse(), arcade: { id: 'x', wind: { min: 4, max: 8 } } }, 0, { windMph: 20 }), { min: 4, max: 8 });
+  // the arcade off: a course that is not a stage plays the day's conditions, as before
+  const off = newGame(realCourse());
+  const k3 = createStageWind({ game: off, random: seededRandom(7), everyCourse: () => false });
+  const before = off.conditions;
+  assert.equal(k3.roll(), null);
+  assert.equal(off.conditions, before);
+});

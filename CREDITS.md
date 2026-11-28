@@ -57,6 +57,22 @@ explains the tools. Player names are not shipped. With your own ElevenLabs key
 (`.env.example`) the game can render a name once and keep it; without one the announcer
 says "PLAYER ONE" and "PLAYER TWO".
 
+## The rivals
+
+The twelve rivals are made-up characters: none is, or is drawn from, a real person. All of
+it is in `public/arcade/rivals/<id>/` and was generated for this project:
+
+- **Portraits**: an image model (through [Higgsfield](https://higgsfield.ai)) from a written
+  description of each character.
+- **Voices**: synthetic speech (text-to-speech with stock preset voices: no voice cloning, no
+  real person imitated) from the lines in `lib/rival-lines.js`; the cast is in
+  `tools/arcade-voice/rival-cast.json`.
+- **The figures that swing** (`golfer.glb`): image-to-3D (Meshy, through Higgsfield) from a
+  full-length picture of each character generated the same way as its portrait, rigged and
+  given one golf swing by the same service, then reduced with
+  `tools/arcade-art/golfer-glb.cjs`. The club, the pre-shot routine, the shorter strokes and
+  the reactions are drawn by the game's own code (`public/render/golfer.js`).
+
 ## 3D models
 
 All prop models in `public/arcade/props/` were made for this project:

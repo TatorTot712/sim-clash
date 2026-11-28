@@ -12,10 +12,10 @@ const S = require('../lib/settings');
 
 const quiet = { warn() {} };
 
-test('defaults: an 8 ft gimme in yards, whatever the patch is not', () => {
-  assert.deepEqual(S.normalizeSettings(null), { gimmeFt: 8, units: 'yd' });
-  assert.deepEqual(S.normalizeSettings([]), { gimmeFt: 8, units: 'yd' });
-  assert.deepEqual(new Game().settings, { gimmeFt: 8, units: 'yd' });
+test('defaults: a 3 ft gimme in yards, whatever the patch is not', () => {
+  assert.deepEqual(S.normalizeSettings(null), { gimmeFt: 3, units: 'yd' });
+  assert.deepEqual(S.normalizeSettings([]), { gimmeFt: 3, units: 'yd' });
+  assert.deepEqual(new Game().settings, { gimmeFt: 3, units: 'yd' });
 });
 
 test('the gimme: clamped to 0..10 ft, to the half foot, from a number or a numeric string', () => {
@@ -84,4 +84,47 @@ test('the gimme setting decides whether a short putt is conceded', () => {
 
   const off = puttFromSixFeet(0);
   assert.equal(off.g.holed, false, 'gimme off: every putt is holed out');
+});
+
+test('gimme migration: a settings file from before the 3 ft default that still has the old 8 is read as 3, once; a chosen value is kept', () => {
+  const load = (data) => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'birdie-settings-')), 'settings.json');
+    fs.writeFileSync(file, JSON.stringify(data));
+    return { got: S.loadSettingsFile(file, quiet), file };
+  };
+  const eight = load({ version: 1, settings: { gimmeFt: 8, units: 'metric' } });
+  assert.deepEqual(eight.got, { gimmeFt: 3, units: 'metric' }, 'old file with 8: 3, the rest kept');
+  const back = JSON.parse(fs.readFileSync(eight.file, 'utf8'));
+  assert.equal(back.version, 2, 'written back in the new version');
+  assert.equal(back.settings.gimmeFt, 3);
+  assert.equal(load({ version: 1, settings: { gimmeFt: 5 } }).got.gimmeFt, 5, 'old file with 5: kept');
+  assert.equal(load({ version: 1, settings: { gimmeFt: 0 } }).got.gimmeFt, 0, 'old file with 0: kept');
+  assert.equal(load({ gimmeYd: 8 }).got.gimmeFt, 3, 'a bare old file under the old name too');
+  // chosen after the change
+  assert.equal(load({ version: 2, settings: { gimmeFt: 8 } }).got.gimmeFt, 8, 'new file with 8: kept');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'birdie-settings-')), 'settings.json');
+  S.saveSettingsFile(file, { gimmeFt: 8 });
+  assert.equal(S.loadSettingsFile(file, quiet).gimmeFt, 8, 'saved as 8 now: still 8 on the next start');
+});
+
+// v6:units a first run starts in the units of the PC's country; a choice is never touched
+test('units: the country decides until the player picks', () => {
+  for (const c of ['US', 'us', 'GB', 'IE', 'CA', 'JP']) assert.equal(S.regionUnits(c), 'yd', c);
+  for (const c of ['DE', 'FR', 'AU', 'NZ', 'SE', 'ZA', 'KR', 'es']) assert.equal(S.regionUnits(c), 'metric', c);
+  for (const c of ['', null, undefined, 'USA', '12', 'e', {}]) assert.equal(S.regionUnits(c), 'yd', `unknown (${String(c)}): yards, as before`);
+  assert.deepEqual(S.firstRunSettings('DE'), { ...S.DEFAULTS, units: 'metric' });
+  assert.deepEqual(S.firstRunSettings(undefined), { ...S.DEFAULTS });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'units-'));
+  const file = path.join(dir, 'settings.json');
+  // a file from before UNITS existed: the country decides
+  fs.writeFileSync(file, JSON.stringify({ version: 2, settings: { gimmeFt: 5 } }));
+  assert.equal(S.loadSettingsFile(file, quiet, { country: 'DE' }).units, 'metric');
+  assert.equal(S.loadSettingsFile(file, quiet, { country: 'US' }).units, 'yd');
+  assert.equal(S.loadSettingsFile(file, quiet).units, 'yd', 'no country known: yards');
+  // a choice the player made stands, whatever the country
+  fs.writeFileSync(file, JSON.stringify({ version: 2, settings: { gimmeFt: 5, units: 'yd' } }));
+  assert.equal(S.loadSettingsFile(file, quiet, { country: 'DE' }).units, 'yd');
+  fs.writeFileSync(file, JSON.stringify({ version: 2, settings: { gimmeFt: 5, units: 'metric' } }));
+  assert.equal(S.loadSettingsFile(file, quiet, { country: 'US' }).units, 'metric');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

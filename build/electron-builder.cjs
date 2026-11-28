@@ -58,10 +58,14 @@ module.exports = {
   extraMetadata: { name: product.slug, productName: product.name, description: `${product.name}: ${product.tagline}` },
   files: [
     ...(base.files || []).filter((f) => !drop.has(f)),
-    '!public/arcade/demo.html',
-    '!public/arcade/*-demo.html',
-    '!public/_hudmock.html',
-    '!public/_bg.jpg',
+    // developer pages (the HUD and audio demos, the golfer lab, ...): every page under
+    // public/arcade is one, by rule, so a new one is never shipped by accident. The game
+    // itself is public/index.html. (tools/release/verify-package.cjs checks the same rule.)
+    '!public/arcade/**/*.html',
+    // two prop models nothing loads: the palm is drawn from palm-a/b/c.glb (the props
+    // manifest), the windmill is procedural (prop-models.js). 2.7 MB the game never reads.
+    '!public/arcade/props/palm.glb',
+    '!public/arcade/props/windmill.glb',
     '!**/*.map',
     '!.scratch',
     '!site',

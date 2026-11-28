@@ -242,7 +242,8 @@ test('a match plays its own putting level: assist unless the lobby says otherwis
   const solo = hit(bay.shotMods(null));
   const inMatch = hit(bay.shotMods(null, { putting: 'assist' }));
   assert.deepEqual([solo.puttAssist.level, solo.puttAssist.made, solo.sim.events.some((e) => e.type === 'holed')], ['easy', true, true]);
-  assert.deepEqual([inMatch.puttAssist.level, inMatch.puttAssist.made, inMatch.sim.events.some((e) => e.type === 'holed')], ['assist', false, false]);
-  assert.ok(inMatch.distToPinYd * 3 < 4, `the miss is ${(inMatch.distToPinYd * 3).toFixed(1)} ft away`);
+  // (v6:holed the miss stops inside the tap-in distance: it is given, and tapped in on screen, its 'holed' event conceded)
+  assert.deepEqual([inMatch.puttAssist.level, inMatch.puttAssist.made, inMatch.sim.events.some((e) => e.type === 'holed' && !e.conceded)], ['assist', false, false]);
+  assert.ok(inMatch.conceded.leftFt < 4, `the miss is ${inMatch.conceded.leftFt.toFixed(1)} ft away`);
   assert.equal(hit(bay.shotMods(null, { putting: 'off' })).puttAssist, undefined);
 });

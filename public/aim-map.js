@@ -20,6 +20,7 @@
 // Sim coordinates: metres, x east, y north. Compass headings clockwise from north.
 import { greenFor, hazardsInPlay, hazardText, holeSurfaces } from './yardages.mjs';
 import { frameMap } from './map-frame.mjs';
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 import { GADGET_LOOK, gadgetOutline, gadgetFootprint, drawGadgetGlyph, lineupGadgets } from './render/gadget-core.js';   // v3:gadgets
 
 const YD = 0.9144, FT = 0.3048;
@@ -42,6 +43,8 @@ const Z = { rough: 0, range: 1, fairway: 1, tee: 2, green: 3, bunker: 4, water: 
 // This hole's corridor (m): half its width along the line of play, and the round
 // spaces kept lit at the green, the tee and the ball.
 const CORRIDOR_HALF_M = 44, GREEN_R_M = 40, TEE_R_M = 26, BALL_R_M = 22;
+// v7:clean the game's small map draws its marks and type this much bigger (its smallest label, 10 px, is 14.5)
+const COMPACT_UI = 1.45;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -62,8 +65,12 @@ export class AimMap {
     this.aimOffset = 0;
     this.pred = null;
     this.wind = null;        // { mph, fromDeg }
+    this.markM = null;       // v5:clarity how far out on the aim line the player put the aim mark (m), or null
     this.shot = null;        // live / last shot points [{x,y,z,t}]
     this.marks = null;       // yardages.mjs yardageMarks(): { green, greenPoly, hazards }
+    // v7:clean the game's small map (setCompact): its marks and type a size up, to read from the mat,
+    // and no wind badge (the wind has its own place) or GADGETS AHEAD chip (both come back with D)
+    this.compact = false;
     this._static = document.createElement('canvas');
     this._staticKey = '';
     this._dragging = false;
@@ -91,6 +98,15 @@ export class AimMap {
   setYardages(marks) { this.marks = marks; this.draw(); }
   setPlan(plan) { this.plan = plan || null; this.draw(); }
   setDetails(on) { this.details = !!on; this.draw(); }
+  setCompact(on) { on = !!on; if (on === this.compact) return; this.compact = on; this.draw(); }
+  // v5:clarity the aim mark: a target the player puts on the aim line to read how far it is
+  // (metres from the ball; null: none). Never tied to the club in hand.
+  setMark(m) {
+    const next = Number.isFinite(m) && m > 0 ? m : null;
+    if (next === this.markM) return;
+    this.markM = next;
+    this.draw();
+  }
   // v2:playability where the rescue drop would put the ball ({ x, y, free }), or null
   setDrop(spot) {
     const next = spot && Number.isFinite(spot.x) && Number.isFinite(spot.y) ? { x: spot.x, y: spot.y, free: !!spot.free } : null;
@@ -143,7 +159,7 @@ export class AimMap {
     const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; this._staticKey = ''; }
     // ui = visual px per layout px (the HUD's CSS zoom), so lines and type scale with it
-    const ui = this.canvas.clientWidth ? r.width / this.canvas.clientWidth : 1;
+    const ui = (this.canvas.clientWidth ? r.width / this.canvas.clientWidth : 1) * (this.compact ? COMPACT_UI : 1);
     return { W, H, dpr, w: r.width, h: r.height, ui };
   }
 
@@ -171,6 +187,8 @@ export class AimMap {
     // green's front and back, then the hazards by importance; each later label steers
     // clear of the earlier
     const placed = this._drawPrediction(ctx, view, ui);
+    const markBox = this._drawMark(ctx, view, w, ui);   // v5:clarity
+    if (markBox) placed.push(markBox);
     if (aimBox) placed.push(aimBox);
     if (this._detailsFor(view)) {
       this._drawGreenMarks(ctx, view, w, h, ui, placed);
@@ -328,8 +346,10 @@ export class AimMap {
   _drawArcs(ctx, view, w, h, ui) {
     const { ox, oy, s } = view;
     const maxM = Math.hypot(Math.max(ox, w - ox), oy) / s;
-    const unit = view.near ? FT : YD;
-    const step = view.near ? 10 : maxM / YD > 260 ? 50 : maxM / YD > 110 ? 25 : 10;
+    // v5:units the rings step in the player's units: yards (feet round the green), or metres
+    const metric = U.isMetric();
+    const unit = metric ? 1 : view.near ? FT : YD;
+    const step = metric ? (view.near ? 2 : maxM > 240 ? 50 : maxM > 100 ? 25 : 10) : view.near ? 10 : maxM / YD > 260 ? 50 : maxM / YD > 110 ? 25 : 10;
     ctx.save();
     ctx.font = `700 ${10.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -350,7 +370,7 @@ export class AimMap {
       if (R > xr) ang = Math.asin(xr / R);
       const lx = ox + Math.sin(ang) * R, ly = oy - Math.cos(ang) * R;
       if (ly < 10 || ly > h - 4) continue;
-      const txt = view.near ? `${d} ft` : `${d}`;
+      const txt = view.near ? `${d} ${U.ftWord()}` : `${d}`;
       ctx.lineWidth = 3 * ui; ctx.strokeStyle = 'rgba(10,14,11,0.85)';
       ctx.strokeText(txt, lx + 3 * ui, ly);
       ctx.fillStyle = `rgba(255,255,255,${0.78 * (band ? 0.75 : 1)})`;
@@ -416,7 +436,7 @@ export class AimMap {
     ctx.font = `800 ${9.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
     ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const th = 12 * ui;
-    const front = `${Math.round(g.frontYd)}`, back = `${Math.round(g.backYd)}`;
+    const front = `${Math.round(U.yd(g.frontYd))}`, back = `${Math.round(U.yd(g.backYd))}`;   // v5:units
     const tw = Math.max(ctx.measureText(front).width, ctx.measureText(back).width);
     let yf = y0, yb = y1;   // the front sits lower on the map; keep the two a line apart
     if (yf - yb < th) { const c = (yf + yb) / 2; yf = c + th / 2; yb = c - th / 2; }
@@ -513,7 +533,7 @@ export class AimMap {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       ctx.beginPath(); ctx.moveTo(tx + dx * 4 * ui, ty + dy * 4 * ui); ctx.lineTo(tx + dx * 11 * ui, ty + dy * 11 * ui); ctx.stroke();
     }
-    const yd = Math.round(Math.abs(Math.tan(a) * dYd));
+    const yd = Math.round(U.yd(Math.abs(Math.tan(a) * dYd)));   // v5:units
     // AUTO's aim in effect: the safe spot it aims for, marked
     const auto = this.auto && !this._dragging ? this.auto : null;
     if (auto) {
@@ -533,6 +553,39 @@ export class AimMap {
     ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(txt, bx + 5 * ui, ty + 0.5);
+    ctx.restore();
+    return { x: bx, y: by, w: tw, h: th };
+  }
+
+  // v5:clarity The aim mark: where the player pointed on the aim line, however far (never the
+  // club's distance: the gold flight and its crosshair say where this club goes). A dashed
+  // white line out to a blue diamond, and how far it is. Returns the label's box, or null.
+  _drawMark(ctx, view, w, ui) {
+    if (!(this.markM > 0) || (this.pred && this.pred.isPutt)) return null;
+    const { ox, oy, s } = view;
+    const a = this.aimOffset * DEG;
+    const R = this.markM * s;
+    const X = ox + Math.sin(a) * R, Y = oy - Math.cos(a) * R;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4 * ui;
+    ctx.setLineDash([6 * ui, 4 * ui]);
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(X, Y); ctx.stroke();
+    ctx.setLineDash([]);
+    const d = 7.5 * ui;
+    ctx.beginPath(); ctx.moveTo(X, Y - d); ctx.lineTo(X + d, Y); ctx.lineTo(X, Y + d); ctx.lineTo(X - d, Y); ctx.closePath();
+    ctx.fillStyle = '#35d6ff'; ctx.fill();
+    ctx.strokeStyle = '#0b1114'; ctx.lineWidth = 1.6 * ui; ctx.stroke();
+    const txt = `AIM ${U.yards(this.markM / YD, { up: true })}`;
+    ctx.font = `800 ${11.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
+    const tw = ctx.measureText(txt).width + 10 * ui, th = 17 * ui;
+    let bx = X - tw / 2, by = Y - d - th - 4 * ui;
+    if (by < 2) by = Y + d + 4 * ui;
+    bx = Math.max(2, Math.min(w - tw - 2, bx));
+    ctx.fillStyle = '#35d6ff';
+    ctx.beginPath(); ctx.roundRect(bx, by, tw, th, 5 * ui); ctx.fill();
+    ctx.fillStyle = '#0b1114'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, bx + 5 * ui, by + th / 2 + 0.5);
     ctx.restore();
     return { x: bx, y: by, w: tw, h: th };
   }
@@ -690,12 +743,12 @@ export class AimMap {
     const L = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     if (L < 40 * ui) return;   // too short a leg to sit beside
     const nx = (Z[1] - A[1]) / L, ny = -(Z[0] - A[0]) / L;
-    const num = `${Math.round(yd)}`;
+    const num = `${Math.round(U.yd(yd))}`;   // v5:units
     ctx.save();
     ctx.font = `800 ${11 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
     const tw = ctx.measureText(num).width;
     ctx.font = `700 ${7.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
-    const uw = ctx.measureText('y').width;
+    const uw = ctx.measureText(U.yShort()).width;
     const r = Math.max(13 * ui, (tw + uw) / 2 + 5 * ui);
     const X = (A[0] + Z[0]) / 2 + nx * (r + 8 * ui), Y = (A[1] + Z[1]) / 2 + ny * (r + 8 * ui);
     ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2);
@@ -707,7 +760,7 @@ export class AimMap {
     ctx.fillText(num, x0, base);
     ctx.font = `700 ${7.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText('y', x0 + tw + 0.5 * ui, base);
+    ctx.fillText(U.yShort(), x0 + tw + 0.5 * ui, base);
     ctx.restore();
     boxes.push({ x: X - r, y: Y - r, w: 2 * r, h: 2 * r });
   }
@@ -735,8 +788,7 @@ export class AimMap {
       ctx.beginPath(); ctx.arc(px, py, 9 * ui, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4 * ui; ctx.stroke();
-      const ft = Math.round(Math.hypot(pin[0] - ball.x, pin[1] - ball.y) / FT);
-      const txt = `${ft} ft`;
+      const txt = U.feet(Math.hypot(pin[0] - ball.x, pin[1] - ball.y) / FT);   // v5:units
       ctx.font = `800 ${11.5 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
       const tw = ctx.measureText(txt).width + 10 * ui, th = 17 * ui;
       const bx = px + 13 * ui, by = py - 17 * ui - th / 2;
@@ -821,12 +873,12 @@ export class AimMap {
       ctx.strokeStyle = hit && hit.hit ? '#ffffff' : look.color; ctx.lineWidth = (hit ? 2 : 1.2) * ui; ctx.stroke();
       drawGadgetGlyph(ctx, look.glyph, ix, iy, b * 0.62, look.color);
     }
-    // the chip
-    if (rows.length) {
+    // the chip (v7:clean not on the game's small map: the gadgets' own icons are)
+    if (rows.length && !this.compact) {
       const shown = rows.slice(0, 3);
       const fh = 9.5 * ui, pad = 6 * ui, rowH = 15 * ui;
       ctx.font = `800 ${fh}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
-      const text = (r) => `${r.short} ${r.distYd}${r.hit ? ' \u2713' : ''}`;
+      const text = (r) => `${r.short} ${U.yd(r.distYd)}${r.hit ? ' \u2713' : ''}`;   // v5:units
       const title = shown.every((r) => r.hit) ? 'GADGET ON THE LINE' : `GADGET${rows.length > 1 ? 'S' : ''} AHEAD`;
       const bw = Math.max(ctx.measureText(title).width, ...shown.map((r) => ctx.measureText(text(r)).width + 16 * ui)) + pad * 2;
       const bh = rowH * (shown.length + 1) + pad;
@@ -851,7 +903,7 @@ export class AimMap {
 
   _drawWind(ctx, w, h, ui, view) {
     const wd = this.wind;
-    if (!wd || !(wd.mph > 0.5)) return;
+    if (!wd || !(wd.mph > 0.5) || this.compact) return;   // (v7:clean the game's wind has its own place)
     const cx = 26 * ui, cy = 26 * ui, r = 17 * ui;
     const rel = (wd.fromDeg + 180 - this.hole.baseAimDeg) * DEG;   // direction it blows toward, map frame
     ctx.save();
@@ -867,7 +919,7 @@ export class AimMap {
     ctx.font = `800 ${11 * ui}px Bahnschrift, "DIN Alternate", Inter, system-ui, sans-serif`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 3 * ui; ctx.strokeStyle = 'rgba(10,14,11,0.85)';
-    const txt = `${Math.round(wd.mph)} mph${wd.gustMph ? ` · G${Math.round(wd.mph + wd.gustMph)}` : ''}`;
+    const txt = `${U.speed(wd.mph)}${wd.gustMph ? ` · G${Math.round(U.mph(wd.mph + wd.gustMph))}` : ''}`;   // v5:units
     ctx.strokeText(txt, cx + r + 9 * ui, cy); ctx.fillStyle = '#fff'; ctx.fillText(txt, cx + r + 9 * ui, cy);
     ctx.restore();
   }
@@ -919,27 +971,31 @@ export class AimMap {
       const lim = this.aimLimit > 0 ? this.aimLimit : 30;   // v2:playability lineup.js sets it (90 in the arcade)
       return clamp(Math.round(Math.atan2(x, y) / DEG * 2) / 2, -lim, lim);
     };
+    // v5:clarity how far from the ball the pointer is (m): the aim mark goes there, however far
+    const markAt = (e) => { const p = toSim(e), b = this.hole.ball; return Math.max(5, Math.hypot(p.x - b.x, p.y - b.y)); };
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this._planDrag) return;
       const off = toOffset(e);
       if (off == null) return;
       this._dragging = true;
       this.canvas.setPointerCapture(e.pointerId);
-      this.aimOffset = off; this.draw();
-      this.onAim?.(off);
+      this.aimOffset = off; this.markM = markAt(e); this.draw();   // v5:clarity
+      this.onAim?.(off, this.markM);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!this._dragging) return;
       const off = toOffset(e);
-      if (off == null || off === this.aimOffset) return;
-      this.aimOffset = off; this.draw();
-      this.onAim?.(off);
+      if (off == null) return;
+      const m = markAt(e);   // v5:clarity the mark follows the pointer out and back too
+      if (off === this.aimOffset && Math.abs(m - (this.markM ?? -1)) < 0.5) return;
+      this.aimOffset = off; this.markM = m; this.draw();
+      this.onAim?.(off, m);
     });
     const end = (e) => {
       if (!this._dragging) return;
       this._dragging = false;
       try { this.canvas.releasePointerCapture(e.pointerId); } catch { /* already released */ }
-      this.onAimEnd?.(this.aimOffset);
+      this.onAimEnd?.(this.aimOffset, this.markM);   // v5:clarity
     };
     this.canvas.addEventListener('pointerup', end);
     this.canvas.addEventListener('pointercancel', end);
@@ -952,8 +1008,8 @@ export class AimMap {
     });
     this.canvas.addEventListener('pointerleave', () => { if (this._hover != null) { this._hover = null; this.draw(); } });
     this.canvas.addEventListener('dblclick', () => {
-      this.aimOffset = 0; this._hover = null; this.draw();
-      this.onAimEnd?.(0);
+      this.aimOffset = 0; this._hover = null; this.markM = null; this.draw();
+      this.onAimEnd?.(0, null);   // v5:clarity back at the pin: the mark goes
     });
   }
 }

@@ -94,6 +94,9 @@ courses, so for real simulator play start the server with `BIRDIE_PRODUCT=open-b
     of any other sky from Poly Haven (CC0); nothing in the game asks for one.
   - The announcer's player-name clips (`lib/voice.js`) still call ElevenLabs when, and only
     when, the user has put their own API key in the environment. No key, no request.
+  - The update check (below, "Updates") asks GitHub once a day whether a newer version is
+    out. It never runs in tests or on a server started on its own data dir, so the
+    no-network test above still holds.
 - **Has no leagues.** `POST /api/leagues*` answers 404. The roster (`/api/players*`,
   `GET /api/leagues`) stays: the match lobby and the PLAYERS screen use it.
 
@@ -317,6 +320,41 @@ shape (`PRODUCT.name`, `PRODUCT.words`, `PRODUCT.tagline`, `PRODUCT.colors`,
 `PRODUCT.builtOn`). The title's wordmark is live text built from `wordmark`, one half per
 player colour, so a rename is one line and nothing is redrawn. The credit to Open-Birdie
 stays in SETTINGS > CREDITS, whatever the game is called.
+
+## Updates
+
+The game tells a player when a newer version is out, and does nothing more: the installer is
+unsigned, so nothing is downloaded or installed by the game itself.
+
+- **The question.** `lib/update-check.js` asks
+  `https://api.github.com/repos/<owner>/<repo>/releases/latest` (owner and repo from
+  `public/product.json`), with the User-Agent `sim-clash-update-check` and the GitHub Accept
+  header and nothing else: no player name, no ids, no version, no cookies. 8 s timeout, at
+  most 200 KB read; any failure is one short log line and "not known".
+- **How often.** Once, five seconds after the server is up, then at most once every 24 hours
+  while the game runs (a failed try counts too, so an offline PC is not asked every hour).
+  The last answer is kept in `DATA_DIR/update-check.json`, so a restart within the day asks
+  nothing.
+- **Where it shows.** On the title screen only: a chip beside the version,
+  `UPDATE AVAILABLE: 1.0.0-beta.5 · GET IT`. Click it, or Tab to it and press Enter, and the
+  install page (`https://simclashgolf.com/install.html`) opens in the player's own browser
+  (`window.open`, which `main.js` hands to the system browser for https addresses). Never in
+  a menu, during play, in a match or as a pop-up, and no sound.
+- **The switch.** SETTINGS > CHECK FOR UPDATES: ON / OFF ("Asks GitHub once a day whether a
+  newer version is out. Nothing about you is sent."). Off: no request is ever made. It is
+  kept in `update-check.json` (`settings.updateCheck`, on by default).
+- **Never in tests or dev servers.** Nothing is asked with `BIRDIE_NO_UPDATE_CHECK=1`, under
+  `node --test`, or on a server started with its own `BIRDIE_DATA_DIR` outside the desktop
+  app (the installed app sets `BIRDIE_DATA_DIR` itself, so that guard only counts outside
+  Electron). The simulator product never starts the check.
+- **Routes.** `GET /api/update` answers `{ enabled, current, latest, newer, url, publishedAt,
+  checkedAt }`, also sent on the event stream as `update`. `POST /api/update/check` asks
+  again now (once a minute at most, else 429). `POST /api/update/settings
+  { updateCheck: true | false }` is the switch. Tests: `test/update-check.test.js`,
+  `test/update-chip.test.mjs`.
+- **The page it opens** is the site's install page. Were the site's domain ever empty
+  (`SITE_DOMAIN` in `lib/update-check.js`), it would be the release's own GitHub page, and
+  only an https address on github.com or the site's domain is ever opened.
 
 ## How to add a mode
 

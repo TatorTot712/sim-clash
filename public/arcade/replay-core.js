@@ -27,8 +27,8 @@
 // heading is held from touchdown, as the ball cam holds it), 'topdown' keeps one heading for
 // the whole shot, 'greenside' stands still.
 //
-// Time: a replay plays the path as live play re-times it (feel.js warpShot), with one
-// difference: there is no hit-stop at impact. Slow motion only by the pin (replaySim).
+// Time: a replay plays the path exactly as live play re-times it (feel.js warpShot). Slow
+// motion only by the pin (replaySim); neither has anything at impact.
 import { closeOne, liftCameraPath, leashLook, boxSmooth, maxSpread, easeInOut, CAM_CLEARANCE_M } from '../render/flight-camera.js';
 import { flightMarkers, smoothPointAt } from '../render/flight-profile.js';
 import { warpShot } from './feel.js';
@@ -64,8 +64,8 @@ export const REPLAY = Object.freeze({
 });
 
 /**
- * The path a replay plays: the server's path re-timed as live play re-times it, without the
- * hit-stop at impact (no speed, no ball given). Slow motion ONLY by the pin.
+ * The path a replay plays: the server's path re-timed as live play re-times it. Slow motion
+ * ONLY by the pin.
  *   raw  the server's sim { points, flightTime, isPutt, events }    pin  { x, y } | [x, y] | null
  */
 export function replaySim(raw, { pin = null } = {}) {

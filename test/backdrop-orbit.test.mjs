@@ -69,13 +69,16 @@ test('nothing on the list is clear: the least bad orbit, and it says so', () => 
 
 // every prop of a built stage as its box on the course (what PropsLayer.obstacles() gives the
 // shell, from the same manifest sizes): a circle round the box for the plan, the box itself for the check
+// The ground the page knows (public/render: no set pieces in it). The game's own terrain stands the
+// hard set pieces on it as solids (lib/hard-surfaces.js): a prop's base there would be its own top.
+const bareGround = (g) => { const t = g.terrain.solids ? Object.getPrototypeOf(g.terrain) : g.terrain; return (x, y) => t.h(x, y); };
 function stageProps(g) {
   const out = [];
   for (const p of g.course.props || []) {
     const m = manifest[p.kind];
     if (!m || !p.heightM || p.kind === 'target-ring' || p.kind === 'fireworks') continue;
     const k = p.heightM / m.heightM;
-    const base = (p.z != null ? p.z : g.terrain.h(p.x, p.y)) + (PROP_FLOAT_M[p.kind] || 0);
+    const base = (p.z != null ? p.z : bareGround(g)(p.x, p.y)) + (PROP_FLOAT_M[p.kind] || 0);
     out.push({ id: p.id, x: p.x, y: p.y, rot: (p.rotDeg || 0) * Math.PI / 180, hw: 0.5 * m.widthM * k, hd: 0.5 * m.depthM * k, r: 0.5 * Math.hypot(m.widthM * k, m.depthM * k), base, top: base + p.heightM });
   }
   return out;
@@ -92,7 +95,7 @@ test('on every real stage the whole flight stays out of every prop, with room to
     const g = stageGame(id);
     const h = g.hole, b = { x: h.tee[0], y: h.tee[1] }, p = { x: h.pin[0], y: h.pin[1] };
     const props = stageProps(g);
-    const groundAt = (x, y) => g.terrain.h(x, y);
+    const groundAt = bareGround(g);   // (the page's ground: no set pieces in it)
     const plan = backdropOrbit({ ball: b, pin: p, groundAt, obstacles: props });
     assert.equal(plan.clear, true, `${id}: no clear orbit`);
     if (plan.swingDeg !== BACKDROP.swingDeg || plan.lift || plan.dist !== backdropOrbit({ ball: b, pin: p, groundAt }).dist) changed.push(id);

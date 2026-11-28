@@ -459,8 +459,10 @@ test('a scored solo run counts the stroke of a drop on the line; a free drop cos
 // ---------------------------------------------------------------- the match
 
 const PLAYERS = [{ id: 'p1', name: 'Alex' }, { id: 'p2', name: 'Dave' }];
-function startMatch(course, options = {}) {
+// gimmeFt: the gimme these scenarios are written round (the default is 3 ft; a tap-in from 6 ft needs 8)
+function startMatch(course, options = {}, { gimmeFt = null } = {}) {
   const g = newGame(course);
+  if (gimmeFt != null) g.settings = { ...g.settings, gimmeFt };
   const match = createMatch({ game: g, players: PLAYERS, random: () => 0.1, options: { format: 'quick', stage: 'current', powerups: 'off', ...options } });
   const toPlay = () => {
     for (;;) {
@@ -516,7 +518,7 @@ test('match.drop counts for the knockout and the stroke cap', () => {
   // a par 3 of 150 yd: p2 is in with 2 (a 7-iron to 6 ft, the tap-in); p1, out in the rough with 1,
   // must hole the next one. A drop makes it 2 without the ball in the hole: a knockout.
   const short = holeCourse(3, 150 * YD);
-  let t = startMatch(short);
+  let t = startMatch(short, {}, { gimmeFt: 8 });   // (the 7-iron to 6 ft is in with an 8 ft gimme)
   t.swing(B(111, 19, 7000, 12));          // p1: wide of the green
   assert.equal(t.who('p1').lie, 'rough');
   const in2 = t.swing(I7);                // p2
@@ -533,7 +535,7 @@ test('match.drop counts for the knockout and the stroke cap', () => {
   assert.deepEqual([m.phase, m.winnerId, m.currentPlayerId, t.who('p1').strokes, t.who('p1').mustHole], ['play', null, 'p1', 1, true]);
 
   // the stroke cap (par + 3): strokes 5 and a drop is 6 on a par 3: out of strokes
-  t = startMatch(short);
+  t = startMatch(short, {}, { gimmeFt: 8 });
   const wide = B(40, 20, 3000, 40);       // a few yards, well off the line
   t.swing(wide);                          // p1: 1
   t.swing(B(111, 19, 7000, 12));          // p2: wide of the green, but far nearer
@@ -575,7 +577,7 @@ test('match.drop: free out of a dead lie; never in a sudden death', () => {
   assert.equal(m.events.find((e) => e.type === 'drop').free, true);
 
   // a tied par 3 goes to sudden death on the same hole: no drop there
-  const t = startMatch(holeCourse(3, 150 * YD));
+  const t = startMatch(holeCourse(3, 150 * YD), {}, { gimmeFt: 8 });   // (two 7-irons to 6 ft, both in with an 8 ft gimme: a tie)
   t.swing(I7); t.swing(I7);
   assert.equal(t.match.state().phase, 'hole-result');
   t.toPlay();
@@ -623,9 +625,15 @@ test('the match menu offers the drop to the player who is up: FREE DROP in one p
 //           above all (its rim and inner slopes are far over the 6 m the clearance forgives;
 //           another club or another line gets out, so the spots are not dead)
 const GUARD_STEP = 30;
-const DEAD_MAX = { default: 2, 'sky-fortress': 6, 'bullseye-bay': 16, 'sakura-garden': 3, 'dragons-spine': 3 };
+// (hard: Midnight Mile's skyscrapers are solids, its jumbotrons screens up on legs (open under them),
+// and one tower of the near row stands clear of the terrace behind it. The launch clearance no
+// longer lifts a ball up the wall of a set piece next to it (it carried a ball up a hut or a
+// tower's face, up to 6 m in a step): a spot hemmed in by Lighthouse Point's fishing huts, its
+// cabins and its castle is now dead (2.8 % on the 30 m grid; each a free drop), and on Midnight
+// Mile a few more swings at the flag from between the towers stop in one (8.1 %).)
+const DEAD_MAX = { default: 2, 'sky-fortress': 6, 'bullseye-bay': 16, 'sakura-garden': 3, 'dragons-spine': 3, 'lighthouse-point': 3 };
 const STUCK_MAX_PCT = 0.25;
-const FLAG_MAX = { default: 8, 'volcano-drop': 55, 'bullseye-bay': 25, 'sky-fortress': 14, 'dragons-spine': 12, 'summit-express': 12 };
+const FLAG_MAX = { default: 8, 'volcano-drop': 55, 'bullseye-bay': 25, 'sky-fortress': 14, 'dragons-spine': 12, 'summit-express': 12, 'midnight-mile': 9 };
 const FLAG_MAX_ALL = 9;      // over every stage (19.3 % in the plain simulator, 6.1 % with the assists, on the 12 m grid)
 
 test('hole guard: with the assists on no stage has more than a few dead spots, sand always lets go, a dead spot is a free drop', { timeout: 600000 }, (t) => {

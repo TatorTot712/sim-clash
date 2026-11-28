@@ -18,7 +18,10 @@ import { themeOf, silhouette, rankText } from './match.js';
 import {
   createShellMachine, pageProduct, startScreen, mainItems, soloItems, PRACTICE_GAMES, practiceGame, cueFor,
   relText, parWords, TEST_SWINGS, testSwing, soloHeaderView, esc, BACKDROP, backdropOrbit,
+  displayLabel,   // v5:display
 } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+import { effectLine } from './ball-effects.js';   // v5:clarity what each ball does to your shot, in one line
 
 const LS = {
   data: 'sim-clash.hud.data', volume: 'sim-clash.audio.volume', announcer: 'sim-clash.audio.announcer',
@@ -43,6 +46,7 @@ const KEYS_HELP = [
   ['← →', 'AIM (SHIFT: BIGGER STEPS)'], ['A', 'AUTO AIM'], ['B', 'THE BALL TRAY'], ['1 … 9', 'ARM A POWER-UP BALL'],
   ['V', 'VIEW FROM ABOVE'], ['F', 'FLY OVER THE HOLE'], ['T', 'TEST SWING (NO MONITOR NEEDED)'], ['D', 'SHOT DATA PANELS'],
   ['S', 'SOUND ON / OFF'], ['ESC', 'MENU · BACK'], ['F11', 'FULL SCREEN'],
+  ['SHIFT+F11', 'MOVE THE GAME TO THE NEXT DISPLAY'],   // v5:display
   ['X', 'PARTY: WHO YOUR TRICK IS FOR'], ['P', 'PLAY THE REPLAY ON OFFER'],   // v3:modes
 ];
 
@@ -85,10 +89,12 @@ export class Shell {
     this.arenas = [];
     this.bests = { tours: {}, stages: {} };
     this.run = null;            // the solo run as the server has it
-    this.mode = null;           // 'versus' | 'solo' | 'practice' while a game is on
+    this.update = null;         // whether a newer version is out (GET /api/update, lib/update-check.js): shown on the title screen only
+    this.mode = null;         // 'versus' | 'solo' | 'practice' while a game is on
     this.lm = { connected: false };
     this.cid = null;
     this.snap = null;           // the arcade snapshot (assists, the ball catalogue)
+    this.display = null;        // v5:display the displays the game window can be on (GET /api/display); null: not the desktop app
     this.ui = { practiceGame: 'free', howto: 0, playerOpen: null, removeAsk: null, exitAsk: false, busy: false, note: '', cardKey: null, swingOpen: false, loading: false };
     this.swingHold = false;     // setSwingHold(): swings are dropped whatever screen is up (the connection wizard's test ball)
     this.connect = { module: undefined, wizard: null, due: false };   // the launch-monitor wizard (public/arcade/connect.js), when the build has it
@@ -102,9 +108,15 @@ export class Shell {
     this._wireAudio();
     this._wireScene();
     this._wireEvents();
+    U.onUnits(() => { try { this._render(); this._renderSwing(); } catch (_) { /* the next draw has them */ } });   // v5:units switched (here or on another page): the screen that is up is written again
+    // v5:display the window changed size while SETTINGS is up (SHIFT+F11, a display unplugged): the DISPLAY row is read again
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => { if (!this.display || this.m.screen !== 'settings') return; clearTimeout(this._displayTimer); this._displayTimer = setTimeout(() => this._loadDisplays(), 400); });
+    }
     if (matchUI) matchUI.shell = true;   // the match menu says EXIT TO MAIN MENU (match.js menuItems)
     this.modes = {};            // v3:modes the mode modules that are in the build: { bullseye, duel, highlights } -> their UI
     this.party = !!(matchUI && typeof matchUI.openPartyLobby === 'function');   // v3:modes PARTY: the match UI's own lobby for 2 to 4
+    this.rivals = !!(matchUI && typeof matchUI.openRivalLobby === 'function');   // v5:rival RIVALS: the match UI's ladder screen for one player
     this._watchMatch();
     this._load();
     this._apply();
@@ -179,6 +191,7 @@ export class Shell {
     on('shell-swing', () => this._onSwing());
     on('leagues', (d) => { if (d && Array.isArray(d.players)) { this.players = d.players; this._refreshProfiles(); this._render(); } });
     on('arcade-state', (d) => { this.snap = d; if (this.m.screen === 'settings') this._render(); });
+    on('update', (d) => this._onUpdate(d));
     on('state', () => { this._renderHdr(); this._renderSwing(); setTimeout(() => this._fitData(), 0); });
     on('shot', () => { this._shotAt = Date.now(); this._renderHdr(); setTimeout(() => this._fitData(), 0); });
   }
@@ -196,7 +209,9 @@ export class Shell {
       if (so.run && !this.run) this._onSolo(so.run);
     }
     if (ar) this.snap = ar;
+    this.fetchJson('/api/update').then((d) => this._onUpdate(d)).catch(() => {});   // (the event stream sends it too; a page without one asks)
     this._loaded = true;
+    this._loadDisplays();   // v5:display
     await this._loadModes();   // v3:modes
     await this._loadConnect();
     this._render();
@@ -464,11 +479,14 @@ export class Shell {
         set: (v) => { this.announcer = v === 'on'; lsSet(LS.announcer, this.announcer ? '1' : '0'); if (!this.announcer) { try { this.audio?.stopVoice?.(); } catch (_) { /* silent */ } } } },
       { id: 'camera', label: 'SHOT CAMERA', value: cam.value, options: [['ball', 'BALL CAM'], ['follow', 'FOLLOW'], ['tv', 'TV']],
         set: (v) => cam.btns.find((b) => b.dataset.value === v)?.click() },
+      // v5:units how distances and speeds are written (the game itself keeps yards, feet and mph)
+      { id: 'units', label: 'UNITS', value: U.getUnits(), options: [['yd', 'YARDS'], ['metric', 'METRES']], hint: 'YARDS, FEET AND MPH · OR METRES AND KM/H',
+        set: (v) => this._setUnits(v) },
       { id: 'putting', label: 'PUTTING', value: a.putting || 'easy', options: [['easy', 'EASY'], ['assist', 'ASSISTED'], ['off', 'REAL']], hint: 'EASY: THE GAME READS THE PUTT FOR YOU',
         set: (v) => this._setAssist({ putting: v }) },
       { id: 'dispersion', label: 'STRAIGHTER SHOTS', value: String(near([0, 0.3, 0.6, 1], Number.isFinite(+a.dispersion) ? +a.dispersion : 0.6)), options: [['0', 'OFF'], ['0.3', 'A LITTLE'], ['0.6', 'NORMAL'], ['1', 'FULL']], hint: 'HOW MUCH A MISS IS PULLED BACK TO THE LINE',
         set: (v) => this._setAssist({ dispersion: +v }) },
-      { id: 'tapin', label: 'TAP-INS GIVEN', value: String(near([0, 3, 5, 8], Number.isFinite(+a.tapInFt) ? +a.tapInFt : 8)), options: [['0', 'OFF'], ['3', '3 FT'], ['5', '5 FT'], ['8', '8 FT']], hint: 'A BALL THIS CLOSE IS HOLED FOR YOU',
+      { id: 'tapin', label: 'TAP-INS GIVEN', value: String(near([0, 3, 5, 8], Number.isFinite(+a.tapInFt) ? +a.tapInFt : 3)), options: [['0', 'OFF'], ['3', U.feet(3, { up: true })], ['5', U.feet(5, { up: true })], ['8', U.feet(8, { up: true })]], hint: 'A BALL THIS CLOSE IS HOLED FOR YOU',   // v5:units
         set: (v) => this._setAssist({ tapInFt: +v }) },
       { id: 'graphics', label: 'GRAPHICS', value: gfx.value, options: [['auto', 'AUTO'], ['ultra', 'ULTRA'], ['high', 'HIGH'], ['low', 'LOW']],
         set: (v) => gfx.btns.find((b) => b.dataset.value === v)?.click() },
@@ -477,9 +495,70 @@ export class Shell {
         set: (v) => life.btns.find((b) => b.dataset.value === v)?.click() }] : []),
       ...(clock.btns.length ? [{ id: 'worldclock', label: 'WORLD CLOCK', value: clock.value, options: [['off', 'OFF'], ['on', 'ON']], hint: 'IN A LONG MATCH EVERY HOLE IS PLAYED A LITTLE LATER IN THE DAY',
         set: (v) => clock.btns.find((b) => b.dataset.value === v)?.click() }] : []),
+      // v5:display which display the game is on (the desktop app only; the lit one is where it is now)
+      ...(this.display ? [{ id: 'display', label: 'DISPLAY', value: String((this.display.displays.find((x) => x.current) || {}).id ?? ''),
+        options: this.display.displays.map((x) => [String(x.id), displayLabel(x)]), hint: 'WHERE THE GAME IS SHOWN · SHIFT+F11 MOVES IT TO THE NEXT DISPLAY',
+        set: (v) => this._setDisplay(v) }] : []),
+      // whether the game asks GitHub for a newer version (lib/update-check.js; the answer is shown on the title screen only)
+      { id: 'updates', label: 'CHECK FOR UPDATES', value: this.update && this.update.enabled === false ? 'off' : 'on', options: [['on', 'ON'], ['off', 'OFF']],
+        hint: 'Asks GitHub once a day whether a newer version is out. Nothing about you is sent.',
+        set: (v) => this._setUpdateCheck(v === 'on') },
       { id: 'monitor', label: 'LAUNCH MONITOR', link: 'monitor', value: this.lm.connected ? 'CONNECTED' : 'WAITING' },
       { id: 'credits', label: 'CREDITS', link: 'credits', value: '' },
     ];
+  }
+  /** v5:units Switch the units: at once on this screen, and kept by the server (lib/settings.js), which tells every page. */
+  async _setUnits(v) {
+    U.setUnits(v);
+    const out = await this.fetchJson('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ units: v }) });
+    if (out && out.settings && out.settings.units) U.setUnits(out.settings.units);
+  }
+  /** v5:display The connected displays, from the desktop app (main.js answers GET /api/display through lib/display-bridge.js). */
+  async _loadDisplays() {
+    const d = await this.fetchJson('/api/display');
+    this.display = d && d.ok && d.available && Array.isArray(d.displays) && d.displays.length ? d : null;
+    if (this.m.screen === 'settings') this._render();
+  }
+  /** v5:display Move the game to a display: the window goes there at once (full screen kept) and the choice is remembered. */
+  async _setDisplay(id) {
+    const nonce = (this.query && this.query.get && this.query.get('primaryNonce')) || '';
+    const d = await this.fetchJson('/api/display', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, nonce }) });
+    if (d && d.ok && d.available && Array.isArray(d.displays)) this.display = d;
+    else if (d && d.error) this.toast('Display', d.error);
+    if (this.m.screen === 'settings') this._render();
+  }
+  /** The server's answer on a newer version: kept, and the title screen drawn again when it is up (nowhere else shows it). */
+  _onUpdate(d) {
+    if (!d || typeof d !== 'object' || typeof d.enabled !== 'boolean') return;
+    this.update = d;
+    if (this.m.screen === 'settings') this._render();
+    else if (this.m.screen === 'title') {
+      // only the footer: drawing the whole title again would play its wordmark animation twice
+      const ver = this.layer && this.layer.querySelector('.sc-title-ver');
+      if (ver) ver.innerHTML = this._titleVer();
+      else this._render();
+    }
+  }
+  /** SETTINGS > CHECK FOR UPDATES: kept by the server (DATA_DIR/update-check.json). */
+  async _setUpdateCheck(on) {
+    this.update = { ...(this.update || {}), enabled: on };
+    const out = await this.fetchJson('/api/update/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ updateCheck: on }) });
+    if (out && typeof out.enabled === 'boolean') this.update = out;
+    if (this.m.screen === 'settings') this._render();
+  }
+  /** The title screen's UPDATE AVAILABLE chip: the download page in the player's own browser (main.js hands https links to it). */
+  _openUpdate() {
+    const u = this.update && this.update.newer ? String(this.update.url || '') : '';
+    if (!/^https:\/\//i.test(u)) return;
+    try { window.open(u, '_blank', 'noopener,noreferrer'); } catch (_) { /* no window to open it from */ }
+  }
+  /** The title footer's left side: the version, and the update chip beside it when there is one. */
+  _titleVer() { return `${PRODUCT.version ? `VERSION ${esc(PRODUCT.version)}` : ''}${this._updateChip()}`; }
+  /** The chip itself, or '' when there is nothing newer (or the check is switched off). */
+  _updateChip() {
+    const u = this.update;
+    if (!u || !u.enabled || !u.newer || !u.latest || !/^https:\/\//i.test(String(u.url || ''))) return '';
+    return `<button type="button" class="sc-update" data-sc="update" aria-label="Update available: version ${esc(u.latest)}. Opens the download page in your browser.">UPDATE AVAILABLE: ${esc(u.latest)}<i aria-hidden="true">·</i><b>GET IT</b></button>`;
   }
   async _setAssist(patch) {
     const out = await this.fetchJson('/api/arcade/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assist: patch }) });
@@ -488,7 +567,7 @@ export class Shell {
 
   _items(screen = this.m.screen) {
     switch (screen) {
-      case 'main': return mainItems({ canQuit: this.canQuit, modes: [...Object.keys(this.modes || {}), ...(this.party ? ['party'] : [])] });   // v3:modes
+      case 'main': return mainItems({ canQuit: this.canQuit, modes: [...Object.keys(this.modes || {}), ...(this.party ? ['party'] : []), ...(this.rivals ? ['rivals'] : []) /* v5:rival */] });   // v3:modes
       case 'solo': return [{ id: 'player' }, ...soloItems({ stages: this.stages.length, bests: this.bests, playerId: this._soloPlayer()?.id || null })];
       case 'solo-stage': case 'practice-stage': return this._stageList(screen);
       case 'practice': return PRACTICE_GAMES.map((g) => ({ ...g, disabled: ![...this.stages, ...this.arenas].some((s) => g.fits(s)) }));
@@ -524,7 +603,9 @@ export class Shell {
       }
       if (this.mode === 'versus') return;   // Esc / M: the match menu
       if (this.modes[this.mode]) return;    // v3:modes Esc / M: the mode's own menu
-      if (lower === 'm' && this.run && this.run.kind !== 'free') { e.stopImmediatePropagation(); return; }   // no mulligans in a scored run
+      // no mulligans in a scored run, nor in any run over a result card (the server refuses them
+      // there too, and its state says canMulligan false)
+      if (lower === 'm' && this.run && (this.run.kind !== 'free' || this.run.phase !== 'play')) { e.stopImmediatePropagation(); return; }
       if (k === 'Escape' && !e.repeat) {
         if (this.arcade && this.arcade.trayOpen) return;   // the ball tray closes first
         take();
@@ -541,6 +622,8 @@ export class Shell {
     if (k === 'Tab') return;
     // a focused button answers Enter / Space itself (one action, not two)
     if ((k === 'Enter' || k === ' ') && e.target && e.target.closest && e.target.closest('.sc-root button, .sc-root a')) { e.stopImmediatePropagation(); return; }
+    // v6:units U on the main menu: yards or metres
+    if (s === 'main' && k.toLowerCase() === 'u') { take(); if (!e.repeat) this._action('units'); return; }
     const before = s;
     const eff = this.m.key(k, { repeat: e.repeat });
     take();
@@ -561,7 +644,11 @@ export class Shell {
 
   _click(e) {
     const t = e.target;
-    if (this.m.screen === 'title') { this._do({ type: 'leave-title' }); return; }
+    if (this.m.screen === 'title') {
+      // the update chip is the one thing on the title that is not "press anything to go on"
+      if (t.closest && t.closest('[data-sc="update"]')) { e.preventDefault(); this._openUpdate(); return; }
+      this._do({ type: 'leave-title' }); return;
+    }
     const act = t.closest ? t.closest('[data-sc]') : null;
     if (act) { e.preventDefault(); this._action(act.dataset.sc, act); return; }
     const opt = t.closest ? t.closest('[data-opt]') : null;
@@ -612,6 +699,7 @@ export class Shell {
       if (this.modes[eff.from]) { try { this.modes[eff.from].closeLobby?.(); } catch (_) { /* gone */ } }   // v3:modes
     }
     if (eff.type === 'open' && eff.screen === 'versus') this._openLobby();
+    if (eff.type === 'open' && eff.screen === 'settings') this._loadDisplays();   // v5:display (one may have been plugged in, or the game moved with SHIFT+F11)
     if (eff.type === 'open' && this.modes[eff.screen]) { try { this.modes[eff.screen].openLobby?.(); } catch (e) { console.warn(e); } }   // v3:modes
     this._apply();
   }
@@ -657,7 +745,7 @@ export class Shell {
     switch (screen) {
       case 'main':
         if (it.id === 'quit') { try { window.close(); } catch (_) { /* a browser tab stays */ } return; }
-        this._lobbyKind = it.id === 'party' ? 'party' : 'versus';   // v3:modes which lobby the match UI opens (_openLobby)
+        this._lobbyKind = it.id === 'party' ? 'party' : it.id === 'rivals' ? 'rivals' /* v5:rival */ : 'versus';   // v3:modes which lobby the match UI opens (_openLobby)
         this._do(this.m.open(it.to));
         return;
       case 'solo':
@@ -694,6 +782,7 @@ export class Shell {
   _action(what, el) {
     switch (what) {
       case 'back': this._do(this._fx(this.m.back())); break;
+      case 'units': this._cue('ui-tick'); this._setUnits(U.getUnits() === 'metric' ? 'yd' : 'metric'); break;   // v6:units the main menu's switch
       case 'menu':   // the MENU button of the solo / practice header
         if (this.mode === 'versus') { this.matchUI?.openMenu?.(); break; }
         if (this.modes[this.mode]) { this.modes[this.mode].openMenu?.(); break; }   // v3:modes
@@ -722,6 +811,7 @@ export class Shell {
     // START must be live the moment the lobby is up: two players ready (made on the spot the
     // first time), a quick match, a random stage. Enter starts.
     const party = this._lobbyKind === 'party' && typeof mu.openPartyLobby === 'function';   // v3:modes PARTY: the same UI's lobby for two to four
+    if (this._lobbyKind === 'rivals' && typeof mu.openRivalLobby === 'function') { this._lobbyKind = null; Promise.resolve(mu.openRivalLobby()).catch(() => {}); return; }   // v5:rival RIVALS: the same UI's ladder for one player
     this._lobbyKind = null;
     Promise.resolve(party ? mu.openPartyLobby() : mu.openLobby()).then(async () => {
       if (!mu.lobbyOpen || mu.match) return;
@@ -1019,8 +1109,10 @@ export class Shell {
     if (s === 'connect' && this.connect.wizard && this.layer.querySelector('[data-sc-mount="connect"]')) { this._renderLm(); return; }   // the wizard owns its screen: never redraw under it
     const focus = this.doc.activeElement && this.layer.contains(this.doc.activeElement) ? this.doc.activeElement : null;
     const keep = focus && focus.tagName === 'INPUT' ? { form: focus.closest('form')?.dataset.form, value: focus.value, at: focus.selectionStart } : null;
+    const scrolled = this.layer.querySelector('.sc-settings')?.scrollTop || 0;   // v5:units the settings list scrolls now: a redraw keeps its place
     this.layer.innerHTML = html;
     this.layer.className = `sc-layer sc-s-${s}${inGame ? ' sc-over-game' : ''}`;
+    if (scrolled) { const list = this.layer.querySelector('.sc-settings'); if (list) list.scrollTop = scrolled; }
     if (keep && keep.form) {
       const again = this.layer.querySelector(`form[data-form="${keep.form}"] input`);
       if (again) { again.value = keep.value; again.focus(); try { again.setSelectionRange(keep.at, keep.at); } catch (_) { /* fine */ } }
@@ -1042,6 +1134,11 @@ export class Shell {
     const st = this.getState();
     return st && st.loaded ? String(st.courseName || '').split(',')[0] : '';
   }
+  /** v6:units YARDS / METRES on the main menu, where a new player sees it (it is also SETTINGS > UNITS). U switches. */
+  _unitsSwitch() {
+    const metric = U.getUnits() === 'metric';
+    return `<button type="button" class="sc-units" data-sc="units" aria-label="Units: ${metric ? 'metres' : 'yards'}. Press to switch to ${metric ? 'yards' : 'metres'}."><span>UNITS</span><b class="${metric ? '' : 'sc-on'}">YARDS</b><b class="${metric ? 'sc-on' : ''}">METRES</b><kbd>U</kbd></button>`;
+  }
   _hints(list) {
     return `<footer class="sc-hints">${list.map(([k, v]) => `<span><kbd>${esc(k)}</kbd>${esc(v)}</span>`).join('')}</footer>`;
   }
@@ -1058,7 +1155,7 @@ export class Shell {
         <h1 class="sc-title-w">${this._wordmark('sc-wm-xl')}</h1>
         <p class="sc-press"><span>PRESS ANY KEY</span><i>·</i><span>CLICK</span><i>·</i><span>OR HIT A BALL</span></p>
       </div>
-      <footer class="sc-title-foot"><span>${PRODUCT.version ? `VERSION ${esc(PRODUCT.version)}` : ''}</span><span>FREE AND OPEN SOURCE</span></footer>
+      <footer class="sc-title-foot"><span class="sc-title-ver">${this._titleVer()}</span><span>FREE AND OPEN SOURCE</span></footer>
     </section>`;
   }
 
@@ -1082,6 +1179,7 @@ export class Shell {
       </nav>
       ${this._hints([['↑ ↓', 'CHOOSE'], ...(split ? [['← →', 'ACROSS']] : []), ['ENTER', 'GO'], ['1 – ' + Math.min(9, items.length), 'JUMP'], ['ESC', 'TITLE']])}
     </section>
+    ${this._unitsSwitch()}
     ${stage ? `<aside class="sc-now"><span>ON SCREEN</span><b>${esc(stage.toUpperCase())}</b></aside>` : (this._loaded && !this.stages.length ? '<aside class="sc-now sc-warn"><span>NO STAGES INSTALLED</span><b>RUN: NPM RUN ARCADE:HOLES</b></aside>' : '')}`;
   }
 
@@ -1107,7 +1205,7 @@ export class Shell {
     return `<section class="sc-panel">
       ${this._head('PRACTICE', 'NO SCORE · NO PRESSURE')}
       <div class="sc-list sc-col" data-list="practice">
-        ${items.map((it, i) => `<button type="button" class="sc-item sc-row sc-tone-p2" data-i="${i}" ${it.disabled ? 'disabled' : ''}><i class="sc-n">${i + 1}</i><b>${esc(it.label)}</b><span>${esc(it.sub)}</span></button>`).join('')}
+        ${items.map((it, i) => `<button type="button" class="sc-item sc-row sc-tone-p2" data-i="${i}" ${it.disabled ? 'disabled' : ''}><i class="sc-n">${i + 1}</i><b>${esc(it.label)}</b><span>${esc(U.text(it.sub))}</span></button>`).join('')}
       </div>
       ${this._note()}
       ${this._hints([['↑ ↓', 'CHOOSE'], ['ENTER', 'PICK A STAGE'], ['ESC', 'BACK']])}
@@ -1126,7 +1224,7 @@ export class Shell {
       return `<button type="button" class="sc-stage ${st.arena ? 'sc-arena' : ''}" data-i="${i}" style="--ta:${t.a};--tb:${t.b};--tg:${t.glow}">
         ${silhouette(st.theme)}<i class="sc-stage-n">${st.arena ? 'ARENA' : esc(st.number || st.order || i + 1)}</i>
         <b>${esc(String(st.name || st.id).toUpperCase())}</b>
-        <span>PAR ${esc(st.par)}${st.lengthYd ? ` · ${Math.round(st.lengthYd)} YD` : ''}</span>
+        <span>PAR ${esc(st.par)}${st.lengthYd ? ` · ${U.yards(st.lengthYd, { up: true })}` : ''}</span>
         ${best ? `<em>BEST ${best.strokes}</em>` : ''}</button>`;
     };
     return `<section class="sc-panel sc-wide">
@@ -1260,7 +1358,7 @@ export class Shell {
     const page = this.ui.howto;
     const balls = ((this.snap && this.snap.powerups) || []).filter((b) => b.kind !== 'trick').slice(0, 9);
     const tricks = ((this.snap && this.snap.powerups) || []).filter((b) => b.kind === 'trick');
-    const ballCard = (b) => `<div class="sc-ball" style="--bc:${hex(b.color)}"><i>${esc(b.emoji || '●')}</i><b>${esc(String(b.name).toUpperCase())}</b><span>${esc(b.tagline || '')}</span></div>`;
+    const ballCard = (b) => `<div class="sc-ball" style="--bc:${hex(b.color)}"><i>${esc(b.emoji || '●')}</i><b>${esc(String(b.name).toUpperCase())}</b><span>${esc(effectLine(b) || b.tagline || '') /* v5:clarity what it does, not a slogan */}</span></div>`;
     const pages = [
       { title: 'THE GAME', body: `<div class="sc-steps">
           <div class="sc-step"><i>1</i><b>HIT A REAL BALL</b><span>Your launch monitor reads the swing. The ball flies on the stage with the speed, launch and spin you gave it.</span></div>
@@ -1353,7 +1451,7 @@ export class Shell {
     this.swingBar.innerHTML = `
       ${open ? `<div class="sc-swing-pop" role="menu" aria-label="Test swings">
         <span class="sc-swing-h">TEST SWING · NO LAUNCH MONITOR NEEDED</span>
-        ${TEST_SWINGS.map((s) => `<button type="button" class="sc-swing-b" data-sc="swing" data-id="${s.id}"><kbd>${s.key}</kbd><b>${esc(s.label)}</b><span>${esc(s.sub)}</span></button>`).join('')}
+        ${TEST_SWINGS.map((s) => `<button type="button" class="sc-swing-b" data-sc="swing" data-id="${s.id}"><kbd>${s.key}</kbd><b>${esc(s.label)}</b><span>${esc(U.text(s.sub))}</span></button>`).join('')}
         <button type="button" class="sc-swing-b sc-swing-sl" data-sc="sliders"><b>SLIDERS…</b><span>SPEED · LAUNCH · SPIN</span></button>
       </div>` : ''}
       <button type="button" class="sc-swing-go" data-sc="swing" data-id="auto" title="Hit a sensible shot for this lie, without a launch monitor"><b>TEST SWING</b><span>NO MONITOR NEEDED</span></button>

@@ -216,6 +216,9 @@
   </div>
   <div class="sc-fb" id="sc-fb" title="Front and back of the green on the line to the pin"></div>
   <div class="sc-why" id="sc-why"></div>
+  <!-- v5:clarity the aim mark's distance and the gadgets on the aim line (lineup.js _renderAimReadout) -->
+  <div class="sc-aim hidden" id="sc-aim"></div>
+  <div class="sc-gad hidden" id="sc-gad"></div>
   <div class="sc-row">
     <div><span class="lbl">LIE</span><b id="hud-lie">–</b></div>
     <div><span class="lbl">CLUB</span><b id="lie-club">Driver</b></div>
@@ -247,7 +250,7 @@
 
   <div class="pl-map" id="pl-map">
     <canvas id="aim-canvas" aria-label="Overhead aim map of this hole: click or drag to aim, double-click to aim at the pin"></canvas>
-    <div class="pl-map-hint">Drag to aim · double-click: back to the pin</div>
+    <div class="pl-map-hint">Click or drag: aim and measure · double-click: back to the pin</div>
   </div>
 
   <div class="pl-tiles">

@@ -178,6 +178,43 @@ explicit id lists in `test/arcade-voice.test.js`.
 Switch pack by ear: `http://localhost:8222/?voice=<pack>`. A pack that does not exist falls
 back to `announcer`.
 
+## The rivals
+
+The twelve computer rivals speak the 456 lines of `lib/rival-lines.js` (38 each), one file a
+line: `public/arcade/rivals/<character>/voice/<line id>.mp3`, at the announcer's standard
+(mono 44.1 kHz, 96 kbit/s, about -15 LUFS, peaks at -2 dBFS, trimmed, tail faded). The words
+are exactly the game's text: nothing is added except, for four characters, a delivery tag at the
+front of the request (`[Southern drawl]`, `[English accent]`, `[West Country accent]`, `[Irish
+accent]`), which was checked by length not to be read aloud.
+
+They were rendered like the announcer, in the Higgsfield account (`elevenlabs_v4`, one preset
+voice a character, one line a job, 0.23 credits a short line, eight jobs at a time). The cast
+(voice, tag, effect) is `tools/arcade-voice/rival-cast.json`; the importer adds the words each
+line was recorded from, so the check can tell when a line has changed. CADDIE-9 is a flat human
+take made synthetic in Node (`robotVoice` in `import-rivals.mjs`: ring modulation, a one-note comb
+resonator, a little bit-crushing). The whole pack, auditions included, cost about 154 credits.
+
+```
+node tools/arcade-voice/import-rivals.mjs --from <dir> [--only <character>] [--dry <dir>] [--samples <dir>] [--report <file>]
+node tools/arcade-voice/check-rivals.mjs [--only <character>] [--all] [--json <file>]
+```
+
+`--from` holds the renders as `<character>/<line id>.a<n>.mp3` (n = 1 for the first attempt, 2 and
+3 for retakes). For each line the importer takes the first attempt that passes (decodes, not
+silent or clipped, sane length for its words and for that voice's own pace, starts and ends quiet,
+no hole its punctuation does not explain), or the one with the fewest problems and says so; cuts a
+short decoder click some renders end with; levels, applies the character's effect, and writes the
+file. `check-rivals.mjs` re-measures what is on disk (every line present, format, loudness, peaks,
+edges, length, holes, recorded text) and exits 1 on a failure.
+
+Re-render one character: render each of its lines (text from `lib/rival-lines.js`, the tag from
+`rival-cast.json` in front, the voice id from `rival-cast.json`) as its own job; save each result
+as `<dir>/<character>/<line id>.a1.mp3` (a retake as `.a2`, `.a3`); then
+`node tools/arcade-voice/import-rivals.mjs --from <dir> --only <character>` and
+`node tools/arcade-voice/check-rivals.mjs --only <character>`. To recast, change the voice in
+`rival-cast.json` and re-render all 38 lines in the new voice. Re-import a robot line from its
+take, never from a finished file (the effect would be applied twice).
+
 ## In the game: `ArcadeAudio`
 
 ```js

@@ -22,6 +22,8 @@
 // Sim coordinates throughout: x east, y north, z up (metres). Angles named to* and pitch
 // are depressions: radians below the horizontal.
 
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
 const D2R = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -51,6 +53,31 @@ export const SEE_OVER = Object.freeze({
   // the view from above: a high three-quarter view of the way from the ball to the pin
   above: Object.freeze({ perM: 0.5, plusM: 12, minM: 40, maxM: 110, backK: 0.42, backMaxK: 1.3, ballNdc: 0.85, farNdc: 0.72, maxNeedM: 190, clearM: 12 }),
 });
+
+/**
+ * v6:walls How far behind the ball a camera may stand before it would be in, or on top of, a
+ * wall: the ball lies at the foot of a sheer face that is BEHIND it (the back wall of a shelf it
+ * was hit onto). Standing the usual 14 m back put the camera on top of the wall, 70 m up, looking
+ * at nothing but ground. (ux, uy): the unit vector the camera looks along (it stands at ball -
+ * u * d). A wall: ground more than wallRiseM above the ball that got there steeper than wallSlope.
+ * Returns the most d that is allowed (maxD when nothing stands there): not under minD while
+ * there is that much room, and never past the last level step before the face.
+ */
+export function roomBehind(ball, ux, uy, groundAt, maxD, { wallRiseM = 5, wallSlope = 1.5, marginM = 1.5, minD = 3.5, stepM = 1 } = {}) {
+  if (!(maxD > minD)) return maxD;
+  const bz = groundAt(ball.x, ball.y);
+  let prev = bz;
+  for (let d = stepM; d <= maxD + 1e-6; d += stepM) {
+    const g = groundAt(ball.x - ux * d, ball.y - uy * d);
+    // (short of the wall by marginM where there is room; never on the face itself, however near the ball lies)
+    if (g - bz > wallRiseM && (g - prev) / stepM > wallSlope) {
+      const flat = d - stepM;   // the last level step before the face
+      return Math.max(Math.min(minD, flat - 0.5), flat - marginM, Math.min(1, flat));
+    }
+    prev = g;
+  }
+  return maxD;
+}
 
 /**
  * The least height a camera over (cx, cy) must have to see T {x, y, z}: the highest of what
@@ -192,9 +219,12 @@ export function seeOverPose({
   maxUpM = SEE_OVER.maxUpM, maxBackM = SEE_OVER.maxBackM, ballNdc = SEE_OVER.ballNdc,
 } = {}) {
   const S = SEE_OVER;
-  const d0 = base && base.dist > 0 ? base.dist : S.backM;
   const up0 = base && base.height > 0 ? base.height : S.upM;
   const az = azDeg * D2R, ux = Math.sin(az), uy = Math.cos(az);
+  // v6:walls no further back than the foot of a wall behind the ball (roomBehind)
+  const room = roomBehind(ball, ux, uy, groundAt, maxBackM);
+  maxBackM = Math.min(maxBackM, room);
+  const d0 = Math.min(base && base.dist > 0 ? base.dist : S.backM, room);
   const bz = groundAt(ball.x, ball.y);
   const ballT = { x: ball.x, y: ball.y, z: bz + 0.1 };
   const tanBase = Math.tan((fovDeg / 2) * D2R);
@@ -362,8 +392,11 @@ export function aboveView({
   const tanHalf = Math.tan((fovDeg / 2) * D2R);
   const span = Math.atan(bNdc * tanHalf) + Math.atan(A.farNdc * tanHalf);
   // further back while the ball and the far end do not both fit (a green high above the ball)
+  // v6:walls no further back than the foot of a wall behind the ball (roomBehind): from nearer
+  // overhead instead
+  const room = roomBehind(ball, ux, uy, groundAt, A.backMaxK * H);
   let d, cx, cy, z, visible, obstacle, toBall, toFar;
-  for (d = A.backK * H; ; d += 3) {
+  for (d = Math.min(A.backK * H, room); ; d = Math.min(d + 3, room)) {
     cx = ball.x - ux * d; cy = ball.y - uy * d;
     z = Math.max(bz + H, groundAt(cx, cy) + A.clearM,
       needHeight(cx, cy, { x: ball.x, y: ball.y, z: bz + 0.1 }, groundAt, { margin: SEE_OVER.ballMarginM, marginPerM: 0 }).z);
@@ -377,7 +410,7 @@ export function aboveView({
     toBall = Math.atan2(z - bz, d);
     toFar = toBall;
     for (const t of pts) toFar = Math.min(toFar, Math.atan2(z - t.z, Math.hypot(t.x - cx, t.y - cy)));
-    if (toBall - toFar <= span || d >= A.backMaxK * H) break;
+    if (toBall - toFar <= span || d >= A.backMaxK * H || d >= room) break;
   }
   const lo = toBall - Math.atan(bNdc * tanHalf), hi = toFar + Math.atan(A.farNdc * tanHalf);
   const pitch = lo > hi ? lo : (lo + hi) / 2;
@@ -416,11 +449,13 @@ export function pinToFrame(ndc, w, h, pad = {}) {
   return { x, y, edge };
 }
 
-/** "PIN 142 YD · +50 M ↑": what the marker says. distM: along the ground; riseM: its height above the ball. */
+/** "PIN 142 YD · +164 FT ↑" / "PIN 130 M · +50 M ↑": what the marker says, in the player's units.
+ *  distM: along the ground; riseM: its height above the ball (under half a metre: LEVEL). */
 export function markerText(name, distM, riseM) {
-  const yd = Math.round(distM / 0.9144), r = Math.round(riseM);
-  const rise = r === 0 ? 'LEVEL' : `${r > 0 ? '+' : '−'}${Math.abs(r)} M ${r > 0 ? '↑' : '↓'}`;
-  return `${name} ${yd} YD · ${rise}`;
+  const yd = Math.round(distM / 0.9144);
+  const r = Math.round(riseM) === 0 ? 0 : Math.round(U.isMetric() ? riseM : riseM / 0.3048);   // v6: feet in yards (it always said metres)
+  const rise = r === 0 ? 'LEVEL' : `${r > 0 ? '+' : '−'}${Math.abs(r)} ${U.ftWord(true)} ${r > 0 ? '↑' : '↓'}`;
+  return `${name} ${U.isMetric() ? Math.round(distM) : yd} ${U.ydWord(true)} · ${rise}`;   // v5:units
 }
 
 /**

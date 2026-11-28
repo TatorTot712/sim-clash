@@ -383,6 +383,20 @@
 #arcade .arc-detail-text b { font-size: 34px; line-height: 1; letter-spacing: .04em; }
 .arc-detail-text span { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1.1; }
 .arc-detail-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+/* v5:clarity what a ball does to your shot, in one line (ball-effects.js): the ball bag's detail, a new ball out of a
+   chest, the line over the dock for the ball that is armed, the second line of the ARMED flash */
+#arcade .arc-detail-text span.arc-does { font-family: var(--num); font-size: 24px; font-weight: 800; letter-spacing: .04em; color: var(--c, var(--accent)); line-height: 1.05; }
+.arc-detail-text span.arc-does:empty { display: none; }
+.arc-detail-text span.arc-does + span { font-size: 17px; color: var(--dim); }
+.arc-chest-prize > .arc-does { font-family: var(--num); font-size: 22px; font-weight: 800; letter-spacing: .05em; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .7), 0 0 14px rgba(0, 0, 0, .85); white-space: nowrap; }
+.arc-chest-prize > .arc-does:empty { display: none; }
+.arc-dock-fx {
+  align-self: flex-start; margin: 0 16px 6px; padding: 5px 12px; border-radius: 9px; max-width: 818px;
+  font-family: var(--num); font-size: 22px; font-weight: 800; letter-spacing: .05em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(8, 9, 12, .86); color: #fff; border-left: 5px solid var(--c, var(--accent));
+}
+.arc-dock-fx.hidden, #arcade.arc-tray-open .arc-dock-fx { display: none; }
+.arc-flash-sub { display: block; margin-top: 4px; font-size: .5em; font-weight: 800; letter-spacing: .06em; opacity: .92; }
 #arcade .arc-detail-meta b { font-size: 26px; line-height: 1; color: var(--accent); white-space: nowrap; }
 #arcade .arc-detail-meta b.s-empty, #arcade .arc-detail-meta b.s-used, #arcade .arc-detail-meta b.s-locked { color: var(--faint); font-size: 20px; }
 .arc-rar { font-style: normal; font-size: 14px; font-weight: 800; letter-spacing: .14em; padding: 3px 9px; border-radius: 6px; border: 2px solid #9aa3b0; color: #c8ced6; line-height: 1.1; }

@@ -18,6 +18,8 @@
 // Classes are prefixed fb-. Sizes are in em: the panel takes the font size of where it is
 // put. No sound, no animation loops.
 
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
 const STATE_TONE = {
   'connector-connected': 'ok', listening: 'wait', starting: 'wait', 'port-in-use': 'warn', 'no-log': 'warn', error: 'warn', off: 'off',
 };
@@ -93,7 +95,7 @@ export function describeForesight(status, now = Date.now()) {
   }
   let last = '';
   if (s.lastShotAt) {
-    const mph = s.lastShot && Number.isFinite(s.lastShot.Speed) ? ` · ${s.lastShot.Speed.toFixed(1)} mph` : '';
+    const mph = s.lastShot && Number.isFinite(s.lastShot.Speed) ? ` · ${U.mph(s.lastShot.Speed, 1).toFixed(1)} ${U.mphWord()}` : '';   // v5:units
     last = `Last shot ${agoText(now - s.lastShotAt)}${mph}`;
   }
   // no connector on this PC under Auto is not a fault: most launch monitors need no bridge

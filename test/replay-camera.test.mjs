@@ -221,10 +221,10 @@ test('liftCameraPath: over the ground, over what must be cleared, over ground in
   for (let i = 1; i < pos.length; i++) assert.ok(Math.abs(pos[i].z - pos[i - 1].z) < 3, 'the lift is a ramp, not a step');
 });
 
-test('time slows only by the pin: a replay has no hit-stop, and nothing at all away from the cup', () => {
+test('time slows only by the pin: a replay, like live play, has nothing at impact and nothing at all away from the cup', () => {
   const drive = byName(FLIGHTS, 'drive');
   const live = warpShot(drive.raw, { pin: drive.pin, speedMph: DRIVER.speedMph });
-  assert.ok(live.slowmo.some((w) => w.reason === 'strike'), 'live play has its hit-stop');
+  assert.deepEqual(live.slowmo, [], 'live play has no impact slow motion either');
   assert.deepEqual(replaySim(drive.raw, { pin: drive.pin }).slowmo, []);
   for (const s of FLIGHTS) assert.deepEqual(replaySim(s.raw, { pin: s.pin }).slowmo, [], s.name);
   for (const s of CLOSE) {
@@ -276,7 +276,7 @@ test('the tripod films the arrival: the green in the picture while the ball is i
   assert.ok(Math.abs((s.sim.cupDropT - sim.cupDropT) - sim.trimmedS) < 1e-9);
   const ev = (x) => x.events.find((e) => e.type === 'cup-drop');
   assert.ok(Math.abs((ev(s.sim).t0 - ev(sim).t0) - sim.trimmedS) < 1e-9);
-  const byPin = s.sim.slowmo.filter((w) => w.reason !== 'strike');   // (the helper plays it as live play does: with its hit-stop, long gone by then)
+  const byPin = s.sim.slowmo;   // (the helper plays it as live play does: by the pin only)
   assert.equal(sim.slowmo.length, byPin.length);
   assert.ok(sim.slowmo.every((w, i) => w.reason === byPin[i].reason && Math.abs((byPin[i].t1 - w.t1) - sim.trimmedS) < 1e-9 && w.t0 >= 0));
   // the trimmed path films cleanly from the same tripod

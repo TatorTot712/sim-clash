@@ -144,8 +144,8 @@ later and the voice 250 ms after that. Every call is optional-chained and try/ca
 The crowd never doubles up: a crowd one-shot is dropped within 1.1 s of another, and the
 script's own `gasp` / `oooh` / `roar` give way from 1 s before to 1.5 s after the moment a
 callout's crowd reaction is due (so a holed ball gets one roar, with the banner).
-`audio.crowd(level, ramp)` (the continuous bed) is still called; the engine ignores it
-unless ambience is enabled.
+`audio.crowd(level, ramp)` is still called; it does nothing: there is no continuous crowd
+bed in the engine at all (v6: removed with its `ambience` switch; no looping audio).
 
 ## Things worth knowing
 

@@ -14,6 +14,7 @@
 // no crowd. Ids this would like to have of its own: see docs/modes.md.
 import { replayCameraPlan, replaySim, chooseReplayCamera, arrivalSim, REPLAY_CAMERA_LABELS, REPLAY_CAMERAS } from './replay-core.js';
 import { slotColor, slotMark, esc } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units a highlight's title is kept as it was written ("HOLED FROM 120 YD") and read in the player's units
 
 const SKIP_GRACE_MS = 350;   // a key that was already on its way down when the replay cut in is not a skip
 let live = null;             // the director that is playing (the listeners below serve it)
@@ -85,7 +86,7 @@ export class ReplayDirector {
     const q = (s) => this.root.querySelector(s);
     q('.rp-cam').textContent = REPLAY_CAMERA_LABELS[job.camera] || '';
     q('.rp-kicker').textContent = job.kicker || '';
-    q('.rp-what').textContent = job.title || '';
+    q('.rp-what').textContent = U.text(job.title || '');
     const who = q('.rp-who');
     const slot = job.player && job.player.slot;
     who.innerHTML = `${job.player && job.player.name ? `<i class="rp-mark" style="color:${slot ? slotColor(slot) : 'inherit'}">${slot ? esc(slotMark(slot)) : ''}</i><em style="color:${slot ? slotColor(slot) : 'inherit'}">${esc(String(job.player.name).toUpperCase())}</em>` : ''}${job.sub ? `<span>${esc(job.sub)}</span>` : ''}`;

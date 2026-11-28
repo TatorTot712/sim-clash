@@ -14,7 +14,7 @@ opponent, things on the course to hit, a stadium crowd, an announcer, and sudden
 a hole is tied. It is built to be loud, quick
 and friendly to a bad swing. It is not a golf simulator: there are no real courses in it.
 
-- **Status:** beta (`1.0.0-beta.3`). Windows. It has been played on one simulator bay so
+- **Status:** beta (`1.0.0-beta.4`). Windows. It has been played on one simulator bay so
   far; reports from other launch monitors are very welcome.
 - **Price:** nothing. No account, no real money, nothing to buy.
 - **Licence:** MIT. Built on [Open-Birdie](#built-on-open-birdie).
@@ -75,7 +75,9 @@ and friendly to a bad swing. It is not a golf simulator: there are no real cours
 2. Run it. One click: it installs for your Windows user only (no administrator prompt),
    adds a desktop and a Start-menu shortcut called **Sim Clash**, and starts the game.
 3. The game opens full screen on your main display. **F11** or **Alt+Enter** switches
-   between full screen and a window, and it remembers which you left it in.
+   between full screen and a window, and it remembers which you left it in. With a
+   projector and a second screen, **Shift+F11** moves the game to the next display, and
+   SETTINGS, DISPLAY chooses one; that is remembered too.
 
 Two things Windows will ask the first time:
 
@@ -99,9 +101,12 @@ the same ports).
 To remove it: Windows Settings, Apps, **Sim Clash**, Uninstall. Your players, coins and
 settings are left in `%APPDATA%\Sim Clash`; delete that folder too if you want them gone.
 
-The game works offline and makes no network requests of its own: the stages and the sky
-photos they are lit by are installed with it. The one exception is yours to switch on: with
-your own ElevenLabs key it fetches [spoken player names](docs/arcade-voice.md).
+The game works offline: the stages and the sky photos they are lit by are installed with
+it. It makes one network request of its own: once a day it asks GitHub whether a newer
+version is out, and shows a small note on the title screen when there is one. Nothing about
+you or your play is sent, and SETTINGS > CHECK FOR UPDATES switches it off
+([details](docs/sim-clash-shell.md)). One more is yours to switch on: with your own
+ElevenLabs key it fetches [spoken player names](docs/arcade-voice.md).
 
 ## Run from source
 
@@ -173,9 +178,9 @@ ball has been hit with it on a real rig: today that is one unit.
 | Tier | What it means | Launch monitors |
 | --- | --- | --- |
 | **Tested** (1) | Works on a real rig. | Foresight GCQuad |
-| **Expected to work** (8) | Its own connector is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet. | Foresight GC3 / GCHawk / QuadMAX / Falcon; Bushnell Launch Pro; Square Golf (Home); NVisage N1; Bullseye LM; GolfIn Idra; PiTrac; OpenFlight |
-| **Community / unofficial** (13) | Needs an unofficial helper program between the launch monitor and the game. Untested here. | Foresight GC2; Uneekor EYE XO / XO2 / EYE MINI / QED; Garmin Approach R10; Garmin Approach R50; FlightScope Mevo+ / Mevo Gen2 / Xi; SkyTrak / SkyTrak+; Rapsodo MLM2PRO; Square Golf Omni; Full Swing KIT; TrackMan; Voice Caddie Swing Caddie SC4 / SC4 Pro; TruGolf Apogee; ProTee VX |
-| **Not supported yet** (8) | No way in that we know of. You can still play with test swings. | FlightScope X3 / X2 / Mevo (original); OpenLaunch NOVA; OptiShot Nova / BallFlight / Orbit; Golfzon WAVE; GolfJoy GDS / GR / Spica; VTrack; Bluetees RAINMAKER; Ernest Sports ES16 / ES Tour Plus |
+| **Expected to work** (9) | Its own connector or interface is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet. | Foresight GC3 / GCHawk / QuadMAX / Falcon; Bushnell Launch Pro; Square Golf (Home); NVisage N1; Bullseye LM; GolfIn Idra; PiTrac; OpenFlight; OpenLaunch NOVA |
+| **Community / unofficial** (15) | Needs an unofficial helper program between the launch monitor and the game. Untested here. | Foresight GC2; Uneekor EYE XO / XO2 / EYE MINI / QED; Garmin Approach R10; Garmin Approach R50; FlightScope Mevo+ / Mevo Gen2 / Xi; FlightScope X2; SkyTrak / SkyTrak+; Rapsodo MLM2PRO; Square Golf Omni; Full Swing KIT; TrackMan; Voice Caddie Swing Caddie SC4 / SC4 Pro; TruGolf Apogee; ProTee VX; GolfJoy GDS / GR / Spica |
+| **Not supported yet** (6) | No way in that we know of. You can still play with test swings. | FlightScope X3 / Mevo (original); OptiShot Nova / BallFlight / Orbit; Golfzon WAVE; VTrack; Bluetees RAINMAKER; Ernest Sports ES16 / ES Tour Plus |
 
 Catalogue version 1, checked 2026-11-26.
 <!-- launch-monitors:end -->
@@ -237,9 +242,10 @@ The full guide, with every ball, every rule and the known rough edges, is
 | Esc or M | the match menu: undo a shot, drop, restart the hole, exit (in a match); Esc is the pause menu in solo and practice |
 | U / C | undo or count a stray ball, when the game asks |
 | T | test swing: choose a drive, an iron, a wedge, a chip, a putt or the sliders |
-| D | show or hide the shot data panels (the last shot's numbers, the club card) |
+| D | show or hide the shot data panels (the last shot's numbers, the club card, the full shot card and the full shot planner) |
 | S | sound on / off |
 | F11 or Alt+Enter | full screen on / off |
+| Shift+F11 | move the game to the next display (also in SETTINGS, DISPLAY) |
 | any key or a click | skip an intro screen |
 
 ## Settings for tinkerers

@@ -15,6 +15,7 @@
 // moment the page asks for the next ball to be teed up (POST /api/duel/next); a swing that
 // comes sooner is played all the same.
 import { PLAYER_COLORS, PLAYER_MARKS, slotMark, esc } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const PICK_KEY = 'sim-clash.duel.pick';
 const CALL_MS = 3600;         // the call card
@@ -39,10 +40,11 @@ export function shotWords(f) {
   if (!f) return '';
   if (!f.clean) return f.miss === 'water' ? 'IN THE WATER' : 'OUT OF BOUNDS';
   const out = [];
-  if (f.carryYd != null) out.push(`${Math.round(f.carryYd)} YD`);
-  if (f.curveYd != null && Math.abs(f.curveYd) >= 1) out.push(`${f.curveYd > 0 ? 'RIGHT' : 'LEFT'} ${Math.round(Math.abs(f.curveYd))} YD`);
-  if (f.apexFt != null) out.push(`${f.apexFt} FT HIGH`);
-  if (f.finishFt != null) out.push(f.holed ? 'HOLED' : `${Math.round(f.finishFt)} FT FROM THE PIN`);
+  // v5:units
+  if (f.carryYd != null) out.push(U.yards(f.carryYd, { up: true }));
+  if (f.curveYd != null && Math.abs(f.curveYd) >= 1) out.push(`${f.curveYd > 0 ? 'RIGHT' : 'LEFT'} ${U.yards(Math.abs(f.curveYd), { up: true })}`);
+  if (f.apexFt != null) out.push(`${U.ft(f.apexFt, 0)} ${U.ftWord(true)} HIGH`);
+  if (f.finishFt != null) out.push(f.holed ? 'HOLED' : `${U.feet(f.finishFt, { up: true })} FROM THE PIN`);
   return out.join(' · ');
 }
 
@@ -68,7 +70,7 @@ export function roleWords(s) {
 /** A finished round in a line for the result table. */
 export function historyLine(s, h) {
   const name = (id) => { const p = s.players.find((x) => x.id === id); return shout(p ? p.name : ''); };
-  const call = h.call ? String(h.call).replace(/^MATCH IT: /, '') : 'NO CALL';
+  const call = h.call ? U.text(String(h.call).replace(/^MATCH IT: /, '')) : 'NO CALL';   // v5:units (the call is the server's sentence)
   const out = h.result === 'matched' ? `${name(h.matcherId)} MATCHED` : h.result === 'letter' ? `${name(h.matcherId)}: ${h.letter}` : (h.reason === 'hazard' ? 'LOST BALL' : 'A DUFF');
   return { round: h.round, by: name(h.challengerId), call, out, result: h.result };
 }
@@ -81,6 +83,7 @@ export class DuelUI {
     this.doc = ctx.doc || document;
     this.audio = ctx.audio || null;
     this.s = null;
+    U.onUnits(() => { try { if (this.root) this._render(); } catch (_) { /* the next state draws it */ } });   // v5:units switched while this screen is up
     this.pend = undefined;
     this.info = { stages: [], words: ['CLASH', 'PIG', 'HORSE'], tolerances: null };
     this.lobby = { open: false, busy: false, error: '', players: [], stage: 'random', word: 'CLASH' };
@@ -256,7 +259,7 @@ export class DuelUI {
     this.banner.innerHTML = `<div class="dl-turn dl-p${p.slot}"><i class="dl-turn-bg"></i>
       <span class="dl-turn-k">ROUND ${s.round} · PLAYER ${p.slot}</span>
       ${big(`${shout(p.name)}, ${match ? 'MATCH IT' : 'CALL YOUR SHOT'}`, 'dl-turn-t')}
-      <span class="dl-turn-s">${match ? esc(String(s.call ? s.call.text : '').replace(/^MATCH IT: /, '')) : 'HIT ANY SHOT · WHAT MAKES IT SPECIAL IS THE CALL'}</span></div>`;
+      <span class="dl-turn-s">${match ? esc(U.text(String(s.call ? s.call.text : '').replace(/^MATCH IT: /, ''))) : 'HIT ANY SHOT · WHAT MAKES IT SPECIAL IS THE CALL'}</span></div>`;
     this._cue('turn-chime');
     this._say(match ? 'dl-match-it' : 'dl-call-your-shot');
     this._after(TURN_MS, () => { const t = this.banner.querySelector('.dl-turn'); if (t) t.remove(); });
@@ -268,11 +271,11 @@ export class DuelUI {
     const slot = p ? p.slot : 1;
     let body = '';
     if (v.kind === 'call') {
-      body = `<div class="dl-parts">${l.parts.map((part, i) => `<div class="dl-part" style="--d:${(0.35 + i * 0.18).toFixed(2)}s"><b>${esc(part.label)}</b><span>${esc(part.target)}</span></div>`).join('')}</div>`;
+      body = `<div class="dl-parts">${l.parts.map((part, i) => `<div class="dl-part" style="--d:${(0.35 + i * 0.18).toFixed(2)}s"><b>${esc(U.text(part.label))}</b><span>${esc(U.text(part.target))}</span></div>`).join('')}</div>`;
     } else if (v.kind === 'no-call') {
       body = `<span class="dl-card-note">${esc(shotWords(l.shot))}</span>`;
     } else {
-      body = `<div class="dl-checks">${(l.checks || []).map((c, i) => `<div class="dl-check ${c.ok ? 'ok' : 'no'}" style="--d:${(0.3 + i * 0.16).toFixed(2)}s"><i>${c.ok ? '✔' : '✘'}</i><b>${esc(c.want)}</b><span>${esc(c.got)}</span></div>`).join('')}</div>`
+      body = `<div class="dl-checks">${(l.checks || []).map((c, i) => `<div class="dl-check ${c.ok ? 'ok' : 'no'}" style="--d:${(0.3 + i * 0.16).toFixed(2)}s"><i>${c.ok ? '✔' : '✘'}</i><b>${esc(U.text(c.want))}</b><span>${esc(U.text(c.got))}</span></div>`).join('')}</div>`
         + (v.kind === 'letter' ? tilesHtml(s.word, (l.letters || '').length, { fresh: (l.letters || '').length - 1, cls: 'dl-tiles-xl' }) : '');
     }
     const call = this.callout && v.kind !== 'letter' ? `<span class="dl-callout ${this.callout.tone === 'bad' ? 'dl-callout-bad' : ''}">${esc(shout(this.callout.text))}</span>` : '';
@@ -317,16 +320,16 @@ export class DuelUI {
         ${tilesHtml(s.word, p.lettersCount)}</div>`;
     };
     const [a, b] = [...s.players].sort((x, y) => x.slot - y.slot);
-    const wind = s.stage.wind && Number.isFinite(s.stage.wind.mph) ? ` · ${s.stage.wind.mph} MPH` : '';
+    const wind = s.stage.wind && Number.isFinite(s.stage.wind.mph) ? ` · ${U.mph(s.stage.wind.mph)} ${U.mphWord(true)}` : '';   // v5:units
     this.hdr.innerHTML = `<div class="dl-id"><button type="button" class="dl-menu-btn" data-dl="menu" title="Menu (Esc)"><i aria-hidden="true"></i>MENU</button>
         <span class="dl-id-k">TRICK SHOT DUEL · ${esc(s.word)}</span>
         <b class="dl-id-n">${esc(shout(s.stage.name))}</b>
-        <span class="dl-id-r">${s.phase === 'done' ? 'DUEL OVER' : `ROUND ${s.round} OF ${s.maxRounds}`}${s.stage.lengthYd ? ` · ${s.stage.lengthYd} YD` : ''}${esc(wind)}</span></div>
+        <span class="dl-id-r">${s.phase === 'done' ? 'DUEL OVER' : `ROUND ${s.round} OF ${s.maxRounds}`}${s.stage.lengthYd ? ` · ${U.yd(s.stage.lengthYd)} ${U.ydWord(true)}` : ''}${esc(wind)}</span></div>
       <div class="dl-sides">${side(a)}<div class="dl-mid ${s.role === 'match' ? 'dl-mid-match' : ''}"><span>${s.phase === 'done' ? 'FINAL' : `ROUND ${s.round}`}</span><b>${esc(roleWords(s))}</b></div>${side(b)}</div>`;
     if (showStrip) {
       const by = s.players.find((p) => p.id === s.call.playerId);
       this.strip.innerHTML = `<span class="dl-strip-k">${esc(shout(by ? by.name : ''))} CALLED IT · MATCH IT</span>
-        <div class="dl-strip-parts">${s.call.parts.map((part) => `<b>${esc(part.target)}</b>`).join('<i>+</i>')}</div>`;
+        <div class="dl-strip-parts">${s.call.parts.map((part) => `<b>${esc(U.text(part.target))}</b>`).join('<i>+</i>')}</div>`;
     } else this.strip.innerHTML = '';
     this._renderMenu();
   }
@@ -434,7 +437,7 @@ export class DuelUI {
     };
     const st = L.stage === 'random' ? null : (this.info.stages || []).find((x) => x.id === L.stage);
     const stage = st
-      ? `<b>${esc(shout(st.name))}</b><span>${st.arena ? 'ARENA' : `PAR ${st.par ?? '–'}`}${st.lengthYd ? ` · ${st.lengthYd} YD` : ''}</span>`
+      ? `<b>${esc(shout(st.name))}</b><span>${st.arena ? 'ARENA' : `PAR ${st.par ?? '–'}`}${st.lengthYd ? ` · ${U.yd(st.lengthYd)} ${U.ydWord(true)}` : ''}</span>`
       : '<b>RANDOM</b><span>A PAR 3 OR AN ARENA</span>';
     const tol = this.info.tolerances || {};
     const can = L.players.length === 2 && !L.busy;
@@ -582,7 +585,7 @@ export class DuelUI {
     this.stray = { id: s.id, timer: setTimeout(() => this._strayHide(), STRAY_MS) };
     this.strayEl.className = 'mt-stray';
     this.strayEl.innerHTML = `<div class="mt-stray-card" role="alertdialog" aria-label="Stray ball?" style="--ms:${STRAY_MS}ms">
-      <span class="mt-stray-k">${e.speedMph != null ? `${Math.round(e.speedMph)} MPH · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S SHOT</span>
+      <span class="mt-stray-k">${e.speedMph != null ? `${U.speed(e.speedMph, { up: true })} · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S SHOT</span>
       <span class="mt-x mt-stray-t">STRAY BALL?</span>
       <div class="mt-stray-row">
         <button type="button" class="mt-menu-b mt-stray-undo" data-dl="stray-undo"><i>U</i><b>UNDO</b></button>

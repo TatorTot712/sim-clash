@@ -2,7 +2,7 @@
   "version": 1,
   "updated": "2026-11-26",
   "port": 921,
-  "about": "Which launch monitors can feed the game, and how. The game listens on TCP 921 and speaks GSPro Open Connect v1 (the role GSPro's Open API plays), so a connector that sends shots to GSPro's Open API can send them here when GSPro is closed. Foresight GC units come in through the built-in Foresight bridge instead. Read by the game (GET /api/launch-monitors, the connection wizard), by tools/arcade-dev/launch-monitors-doc.mjs (docs/launch-monitors.md), the README and the website. Every claim has a source; 'confirmed' means official documentation or source code that was read, anything else is a report.",
+  "about": "Which launch monitors can feed the game, and how. The game listens on TCP 921 and speaks GSPro Open Connect v1 (the role GSPro's Open API plays), so a connector that sends shots to GSPro's Open API can send them here when GSPro is closed. Foresight GC units come in through the built-in Foresight bridge instead, and an OpenLaunch NOVA is read directly: the game finds it on the network and connects to its own local API (untested on a real unit). Read by the game (GET /api/launch-monitors, the connection wizard), by tools/arcade-dev/launch-monitors-doc.mjs (docs/launch-monitors.md), the README and the website. Every claim has a source; 'confirmed' means official documentation or source code that was read, anything else is a report.",
   "tiers": [
     {
       "id": "tested",
@@ -14,7 +14,7 @@
       "id": "expected",
       "label": "EXPECTED TO WORK",
       "name": "Expected to work",
-      "blurb": "Its own connector is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet."
+      "blurb": "Its own connector or interface is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet."
     },
     {
       "id": "community",
@@ -307,6 +307,12 @@
           "url": "https://github.com/ParnoldAlmer/GSPro-gc2-API-Interface",
           "license": "no licence file",
           "note": "Python, GC2 over USB or Bluetooth. The address comes from its Config.txt (default localhost); the port is fixed at 921."
+        },
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
         }
       ],
       "needs": [
@@ -346,6 +352,11 @@
         {
           "url": "https://support.foresightsports.com/support/software/gspro-integration",
           "note": "The official integration does not support the GC2",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
           "confirmed": true
         }
       ]
@@ -387,19 +398,10 @@
         "Start the game: it starts its VIEW watcher by itself.",
         "Hit a ball in VIEW: the watcher sends it to the game."
       ],
-      "settings": [
-        {
-          "label": "BIRDIE_OC_HOST",
-          "value": "{address}"
-        },
-        {
-          "label": "BIRDIE_OC_PORT",
-          "value": "{port}"
-        }
-      ],
+      "settings": [],
       "notes": [
         "Not tested by this project. The watcher comes from Open-Birdie, which this game is built on; it reads the shot files VIEW writes.",
-        "The desktop game (installed, or npm start) starts the watcher by itself when it finds VIEW's ShotData folder on this PC; BIRDIE_NO_WATCH=1 switches that off. Only the game server without its window (npm run start:server) needs the watcher started by hand: npm run watch, with Node.js.",
+        "The desktop game (installed, or npm start) starts the watcher by itself, already pointed at this game, when it finds VIEW's ShotData folder on this PC: there is nothing to type. (For developers: BIRDIE_NO_WATCH=1 switches that off, and the game server without its window, npm run start:server, needs the watcher started by hand with npm run watch; BIRDIE_OC_HOST and BIRDIE_OC_PORT point it somewhere else.)",
         "VIEW reports ball speed in metres per second: the watcher converts it (--speed-scale 2.23694).",
         "GSPro's own Uneekor connection is private to GSPro and cannot be pointed at this game.",
         "There is no status line for the watcher in the game yet: the launch monitor light turns on when it has connected."
@@ -456,6 +458,12 @@
           "url": "https://github.com/travislang/gspro-garmin-connect-v2",
           "license": "MIT (per its package.json)",
           "note": "Uses the Garmin Golf app's E6 Connect setting. Its target is fixed at 127.0.0.1:921: this PC only, default port only."
+        },
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
         }
       ],
       "needs": [
@@ -500,6 +508,11 @@
         {
           "url": "https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/garmin-approach-r10-connection-guide.md",
           "note": "GSPro's own R10 connection is Bluetooth inside GSPro Connect, not Open API",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
           "confirmed": true
         }
       ]
@@ -592,6 +605,12 @@
           "url": "https://github.com/springbok/MLM2PRO-GSPro-Connector/wiki/Mevo+",
           "license": "GPL-3.0",
           "note": "Needs FS Golf PC 2.0 (FlightScope's Pro Package). Enter this PC's network address, not 127.0.0.1."
+        },
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
         }
       ],
       "needs": [
@@ -629,17 +648,105 @@
           "url": "https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/flightscope-guide",
           "note": "GSPro's own FlightScope connection (device 192.168.2.1, port 5100)",
           "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
         }
       ]
     },
     {
+      "id": "flightscope-x2",
+      "brand": "flightscope",
+      "name": "X2",
+      "models": [
+        "X2"
+      ],
+      "tier": "community",
+      "route": "open-connect",
+      "address": "local",
+      "connector": {
+        "name": "Rela",
+        "url": "https://docs.rela.golf/",
+        "license": "not open source as far as its documentation shows; no price stated, donations optional",
+        "openSource": false,
+        "by": "eKsiSLe"
+      },
+      "alternatives": [],
+      "needs": [
+        "Whatever FlightScope software or plan the X2 needs to give shot data (Rela does not get round one)"
+      ],
+      "steps": [
+        "Install Rela. Choose the X2, and GSPro as the simulator.",
+        "Close GSPro if it is open. Switch the X2 on.",
+        "Open Rela and press Search under Device.",
+        "Hit a ball."
+      ],
+      "settings": [
+        {
+          "label": "Simulator Connection: host",
+          "value": "{address}"
+        },
+        {
+          "label": "Simulator Connection: port",
+          "value": "{port}"
+        }
+      ],
+      "notes": [
+        "Untested here: nobody has reported an X2 working with this game. It is listed because Rela's documentation names the FlightScope Xi/X2 among its devices and Rela sends shots the way GSPro takes them.",
+        "Rela's documentation does not say what it needs for the X2. Follow its installation guide.",
+        "Rela is an unofficial program by a hobbyist, not by FlightScope or by this game."
+      ],
+      "sources": [
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/user-guide/",
+          "note": "Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/installation/",
+          "note": "Rela's installation guide: per-device requirements",
+          "confirmed": true
+        },
+        {
+          "url": "https://gsprogolf.com/",
+          "note": "GSPro's supported list (X2, X3 through its own integration): GSPro's own FlightScope connection is private to GSPro",
+          "confirmed": true
+        }
+      ],
+      "guide": {
+        "download": {
+          "step": 0,
+          "label": "GET RELA",
+          "url": "https://docs.rela.golf/"
+        },
+        "warning": "Rela is an unofficial program by a hobbyist, not by FlightScope or by this game. Windows may warn about it.",
+        "checks": [
+          {
+            "step": 1,
+            "want": "closed",
+            "program": "GSPro"
+          },
+          {
+            "step": 2,
+            "want": "connected"
+          }
+        ]
+      }
+    },
+    {
       "id": "flightscope-x3",
       "brand": "flightscope",
-      "name": "X3 / X2 / Mevo (original)",
+      "name": "X3 / Mevo (original)",
       "models": [
         "X3",
         "X3C",
-        "X2",
         "Mevo (original)"
       ],
       "tier": "unsupported",
@@ -653,7 +760,7 @@
         "You can try the game with test swings."
       ],
       "settings": [],
-      "why": "No connector was found that sends these units' shots as Open Connect. GSPro reaches the X2 and X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only.",
+      "why": "No connector was found that sends these units' shots as Open Connect. GSPro reaches the X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only. (The X2 has its own entry: Rela names it.)",
       "notes": [],
       "sources": [
         {
@@ -680,13 +787,19 @@
       "route": "open-connect",
       "address": "local",
       "connector": {
-        "name": "OpenSkyPlus2 (with its GSPro plugin)",
-        "url": "https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html",
-        "license": "closed source, free to use",
+        "name": "Rela",
+        "url": "https://docs.rela.golf/",
+        "license": "not open source as far as its documentation shows; no price stated, donations optional",
         "openSource": false,
-        "by": "OpenSkyPlus2"
+        "by": "eKsiSLe"
       },
       "alternatives": [
+        {
+          "name": "OpenSkyPlus2 (with its GSPro plugin)",
+          "url": "https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html",
+          "license": "closed source, free to use",
+          "note": "Loads inside the SkyTrak PC app (versions 5.4 to 5.8), so it needs that app and a plan that allows it. Its GSPro address stays 127.0.0.1, port 921 (BepInEx\\config\\GsPro4Osp.cfg)."
+        },
         {
           "name": "OpenSkyPlus + GSPro4OSP (the older version)",
           "url": "https://github.com/OpenSkyPlus/GSPro4OSP",
@@ -695,31 +808,47 @@
         }
       ],
       "needs": [
-        "The SkyTrak PC app (versions 5.4 to 5.8 are the ones OpenSkyPlus2 names)",
-        "A SkyTrak plan that allows the PC app"
+        "Whatever SkyTrak plan your unit needs to give shot data (Rela does not get round one)"
       ],
       "steps": [
-        "Install OpenSkyPlus2 into the SkyTrak PC app (its guide).",
-        "Leave its GSPro address at 127.0.0.1 and port at 921.",
-        "Start the SkyTrak app and connect your SkyTrak.",
+        "Install Rela. Choose SkyTrak, and GSPro as the simulator.",
+        "Close GSPro if it is open. Switch the SkyTrak on.",
+        "Open Rela and press Search under Device.",
         "Hit a ball."
       ],
       "settings": [
         {
-          "label": "Hostname",
+          "label": "Simulator Connection: host",
           "value": "{address}"
         },
         {
-          "label": "Port",
+          "label": "Simulator Connection: port",
           "value": "{port}"
         }
       ],
       "notes": [
-        "Untested here. SkyTrak does not support GSPro officially, so this is a community plug-in that loads inside the SkyTrak app; a SkyTrak update can break it.",
-        "The port is set in BepInEx\\config\\GsPro4Osp.cfg.",
-        "SkyTrak+ is the unit it targets; the original SkyTrak is reported to work."
+        "Untested here. One player reported on 27 November 2026 that this game worked with Rela \"out of the box\"; which launch monitor they used was not stated.",
+        "Rela sends shots the way it sends them to GSPro, so GSPro is the simulator to choose in it. Its documentation does not state the default address and port: if no shot arrives, check they are the two shown here.",
+        "Rela is an unofficial program by a hobbyist. SkyTrak does not support third-party connectors, so an update on either side can break it.",
+        "Rela's guide says to let the launch monitor connect before the simulator. If shots do not arrive, close Rela, start this game, then open Rela again.",
+        "Rela's documentation names SkyTrak without saying which models. SkyTrak+ and the original are both listed here on that basis."
       ],
       "sources": [
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/user-guide/",
+          "note": "Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/installation/",
+          "note": "Rela's installation guide: \"SkyTrak has no further requirements\"; the installer asks for launch monitors and simulator outputs",
+          "confirmed": true
+        },
         {
           "url": "https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html",
           "note": "Project documentation: Open API at 127.0.0.1:921, port configurable",
@@ -740,7 +869,26 @@
           "note": "Forum: GSPro is not officially supported by SkyTrak",
           "confirmed": false
         }
-      ]
+      ],
+      "guide": {
+        "download": {
+          "step": 0,
+          "label": "GET RELA",
+          "url": "https://docs.rela.golf/"
+        },
+        "warning": "Rela is an unofficial program by a hobbyist, not by SkyTrak or by this game. Windows may warn about it.",
+        "checks": [
+          {
+            "step": 1,
+            "want": "closed",
+            "program": "GSPro"
+          },
+          {
+            "step": 2,
+            "want": "connected"
+          }
+        ]
+      }
     },
     {
       "id": "rapsodo-mlm2pro",
@@ -843,7 +991,14 @@
         "openSource": false,
         "by": "Square Golf"
       },
-      "alternatives": [],
+      "alternatives": [
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
+        }
+      ],
       "needs": [],
       "steps": [
         "Close GSPro if it is open.",
@@ -854,7 +1009,7 @@
       ],
       "settings": [],
       "notes": [
-        "Untested here. Square documents SQG GSPro Connect as an Open API client, which is what this game listens for on this PC.",
+        "Not tested by us. A player has played the game on a Square Golf Home Edition through the standalone SQG GSPro Connect and contributed the fix that makes Square look for the next ball after each shot (in 1.0.0-beta.4; before it, Square stopped until you changed clubs). Square documents SQG GSPro Connect as an Open API client, which is what this game listens for on this PC.",
         "Not known: whether it lets you change the address or port, and whether it looks for GSPro itself before connecting.",
         "GSPro has since added Square as a built-in connection; the Open API connector may no longer be the one Square recommends."
       ],
@@ -873,6 +1028,11 @@
           "url": "https://www.playbetter.com/blogs/golf-simulator-software/what-golf-simulators-work-with-gspro",
           "note": "Retailer: Square now connects natively",
           "confirmed": false
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
         }
       ]
     },
@@ -893,7 +1053,14 @@
         "openSource": true,
         "by": "divotmaker"
       },
-      "alternatives": [],
+      "alternatives": [
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
+        }
+      ],
       "needs": [
         "Bluetooth on this PC"
       ],
@@ -923,6 +1090,11 @@
           "url": "https://github.com/divotmaker/allsquare",
           "note": "The Omni protocol library flighthook uses",
           "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
         }
       ]
     },
@@ -943,7 +1115,14 @@
         "openSource": true,
         "by": "springbok"
       },
-      "alternatives": [],
+      "alternatives": [
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
+        }
+      ],
       "needs": [
         "The Full Swing app showing its numbers on this PC's screen (a mirrored phone or tablet)"
       ],
@@ -983,6 +1162,11 @@
         {
           "url": "https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md",
           "note": "Full Swing KIT is its own interface inside GSPro Connect",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
           "confirmed": true
         }
       ]
@@ -1516,31 +1700,88 @@
       "models": [
         "OpenLaunch NOVA"
       ],
-      "tier": "unsupported",
-      "route": "none",
+      "tier": "expected",
+      "route": "nova",
       "address": null,
-      "connector": null,
-      "alternatives": [],
-      "needs": [],
+      "connector": {
+        "name": "The game itself, by the NOVA's own local API",
+        "url": "https://github.com/OpenLaunchLabs/nova-developer-guide",
+        "license": "Built into the game (MIT); written from OpenLaunch's developer guide (Apache-2.0)",
+        "openSource": true,
+        "by": "Sim Clash"
+      },
+      "alternatives": [
+        {
+          "name": "Rela",
+          "url": "https://docs.rela.golf/",
+          "license": "not open source as far as its documentation shows; no price stated, donations optional",
+          "note": "Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port {port}. Untested here."
+        }
+      ],
+      "needs": [
+        "The NOVA and this PC on the same network"
+      ],
       "steps": [
-        "No way to connect it yet.",
-        "You can try the game with test swings."
+        "Switch the NOVA on, on the same network as this PC.",
+        "Wait a moment: the game finds it by itself.",
+        "Hit a test ball."
       ],
       "settings": [],
-      "why": "The NOVA reaches GSPro through GSPro's own built-in connection, which cannot be pointed at this game. It is the best candidate for a direct connection, though: OpenLaunch publishes a local API (JSON over TCP and WebSocket, found on the network automatically) with an Apache-2.0 developer guide. See the roadmap.",
-      "notes": [],
+      "notes": [
+        "Untested on a real NOVA: nobody has hit a ball with one into this game yet. The game follows OpenLaunch's published local API, and was only tried against a stand-in written from that guide.",
+        "Not found? The NOVA and this PC must be on the same network, not a guest network. Some routers block discovery: type the NOVA's address in the wizard instead.",
+        "If Windows Firewall asked about this game and the answer was not Allow, it can block the search. Typing the NOVA's address still works.",
+        "No connector program: the game looks for the NOVA on your network (mDNS), connects to its port (TCP 2921) and only listens. It sends the NOVA nothing.",
+        "Ball data only, going by the developer guide: speed, launch, direction, spin and spin axis. Its example message carries no club data.",
+        "For spin, OpenLaunch's own help asks for a ball with bold black markings (chevrons). Coloured markings and a single logo read poorly.",
+        "The NOVA's Windows app is its bridge to GSPro and other programs. This game should not need it: it talks to the NOVA itself.",
+        "The NOVA reaches GSPro through GSPro's own built-in connection, which is a different road and cannot be pointed at this game."
+      ],
       "sources": [
         {
           "url": "https://github.com/OpenLaunchLabs/nova-developer-guide",
-          "note": "OpenLaunch's developer guide: the local API",
+          "note": "OpenLaunch's developer guide (Apache-2.0): a receive-only local API, JSON over TCP, found by mDNS as _openapi-nova._tcp",
+          "confirmed": true
+        },
+        {
+          "url": "https://github.com/OpenLaunchLabs/nova-developer-guide/blob/main/tools/nova_simulator.py",
+          "note": "The guide's simulator: TCP port 2921, the mDNS name and TXT fields, the Open Connect shaped shot message",
+          "confirmed": true
+        },
+        {
+          "url": "https://openlaunch.io/pages/open-data",
+          "note": "OpenLaunch's site: shot data as JSON on the local network by a documented TCP or WebSocket API, found by mDNS",
+          "confirmed": true
+        },
+        {
+          "url": "https://openlaunch.io/pages/troubleshooting",
+          "note": "OpenLaunch's help: marked balls for spin; the Windows app as the bridge to simulator software",
           "confirmed": true
         },
         {
           "url": "https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md",
           "note": "Nova Open Launch is its own interface inside GSPro Connect",
           "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
         }
-      ]
+      ],
+      "guide": {
+        "warning": "This connection is untested on a real NOVA. It follows the maker's published interface. If it does not work for you, please tell us what you saw.",
+        "checks": [
+          {
+            "step": 0,
+            "want": "found"
+          },
+          {
+            "step": 1,
+            "want": "connected"
+          }
+        ]
+      }
     },
     {
       "id": "optishot",
@@ -1621,20 +1862,57 @@
         "GolfJoy GR3 Pro",
         "GolfJoy Spica 3"
       ],
-      "tier": "unsupported",
-      "route": "none",
-      "address": null,
-      "connector": null,
+      "tier": "community",
+      "route": "open-connect",
+      "address": "local",
+      "connector": {
+        "name": "Rela",
+        "url": "https://docs.rela.golf/",
+        "license": "not open source as far as its documentation shows; no price stated, donations optional",
+        "openSource": false,
+        "by": "eKsiSLe"
+      },
       "alternatives": [],
-      "needs": [],
-      "steps": [
-        "No way to connect these yet.",
-        "You can try the game with test swings."
+      "needs": [
+        "Whatever GolfJoy's own software or plan the unit needs to give shot data (Rela does not get round one)"
       ],
-      "settings": [],
-      "why": "GolfJoy units reach GSPro through GSPro's own built-in connection over a fixed private network link, which cannot be pointed at this game. GolfJoy had an Open API route before that; whether it still works is not known.",
-      "notes": [],
+      "steps": [
+        "Install Rela. Choose GolfJoy, and GSPro as the simulator.",
+        "Close GSPro if it is open. Switch the launch monitor on.",
+        "Open Rela and press Search under Device.",
+        "Hit a ball."
+      ],
+      "settings": [
+        {
+          "label": "Simulator Connection: host",
+          "value": "{address}"
+        },
+        {
+          "label": "Simulator Connection: port",
+          "value": "{port}"
+        }
+      ],
+      "notes": [
+        "Untested here: nobody has reported a GolfJoy unit working with this game. It is listed because Rela's documentation names GolfJoy among its devices and Rela sends shots the way GSPro takes them.",
+        "Rela's installation guide may ask for more for some devices than for others. Follow its page for GolfJoy.",
+        "Rela is an unofficial program by a hobbyist, not by GolfJoy or by this game."
+      ],
       "sources": [
+        {
+          "url": "https://docs.rela.golf/rela/faq/",
+          "note": "Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/user-guide/",
+          "note": "Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe",
+          "confirmed": true
+        },
+        {
+          "url": "https://docs.rela.golf/rela/installation/",
+          "note": "Rela's installation guide: per-device requirements",
+          "confirmed": true
+        },
         {
           "url": "https://www.golfjoy.com/pages/gspro-native-support-for-golfjoy-launch-monitors",
           "note": "GolfJoy's guide to the native GSPro connection",
@@ -1645,7 +1923,26 @@
           "note": "GolfJoy is its own interface inside GSPro Connect",
           "confirmed": true
         }
-      ]
+      ],
+      "guide": {
+        "download": {
+          "step": 0,
+          "label": "GET RELA",
+          "url": "https://docs.rela.golf/"
+        },
+        "warning": "Rela is an unofficial program by a hobbyist, not by GolfJoy or by this game. Windows may warn about it.",
+        "checks": [
+          {
+            "step": 1,
+            "want": "closed",
+            "program": "GSPro"
+          },
+          {
+            "step": 2,
+            "want": "connected"
+          }
+        ]
+      }
     },
     {
       "id": "vtrack",
@@ -1878,7 +2175,7 @@
     "open": [
       "The exact Message text of GSPro's 200 reply is not in the specification. The game sends \"Shot received successfully\" (the specification's description of code 200); two connectors' sources suggest GSPro says \"Ball Data received\". No connector that was read depends on it.",
       "Whether GSPro answers heartbeats is disputed. The game does (\"Heartbeat OK\"); no connector that was read is harmed by it.",
-      "Codes 202 (\"GSPro ready\") and 203 (\"GSPro round ended\") are not in the specification and are not sent.",
+      "Codes 202 and 203 are outside the published specification. For the standalone Square Golf connector (`SquareGolf`), Sim Clash sends `202 Ready` about two seconds after acknowledging a shot. This asks Square to resume ball acquisition with the same club.",
       "The game sends Club PT only when the player picks the putter. Connectors that switch a launch monitor into a putting mode on PT (Square, PiTrac, the MLM2PRO connector's webcam putting) are therefore never told that the ball is on the green.",
       "Units \"Meters\" is not handled: ball speed is taken as mph whatever Units says. BIRDIE_SPEED_SCALE corrects a connector that sends metres per second.",
       "The game accepts more than one connector at a time; GSPro reportedly accepts one."
@@ -1912,8 +2209,8 @@
         "rank": 3,
         "family": "OpenLaunch NOVA",
         "realistic": "yes",
-        "approach": "A built-in reader of its published local API",
-        "what": "OpenLaunch documents a receive-only local API: JSON over TCP and WebSocket, found by mDNS. The developer guide and examples are Apache-2.0. Port numbers and the message schema still have to be read from the guide.",
+        "approach": "Written, not yet tested on a real unit: a built-in reader of its published local API (lib/nova.js)",
+        "what": "OpenLaunch documents a receive-only local API: JSON over TCP and WebSocket, found by mDNS. The developer guide and examples are Apache-2.0. The game now finds a NOVA by mDNS (_openapi-nova._tcp), connects to its TCP port (2921) and reads each shot, which arrives in Open Connect shape. It was tried against a stand-in written from the guide, never against a real NOVA. Missing: one NOVA owner to hit a ball with it.",
         "sources": [
           "https://github.com/OpenLaunchLabs/nova-developer-guide"
         ]
@@ -1988,9 +2285,10 @@
         "rank": 10,
         "family": "SkyTrak / SkyTrak+",
         "realistic": "no",
-        "approach": "Stay with OpenSkyPlus",
-        "what": "No SDK and no open implementation of the wire protocol. The only route is a closed-source plug-in that loads inside SkyTrak's own app.",
+        "approach": "Stay with the community connectors (Rela, OpenSkyPlus2)",
+        "what": "No SDK and no open implementation of the wire protocol. The connectors that exist are closed source: Rela, a program of its own, and OpenSkyPlus2, a plug-in that loads inside SkyTrak's own app. A built-in driver would have nothing open to build on.",
         "sources": [
+          "https://docs.rela.golf/rela/faq/",
           "https://openskyplus2.github.io/OpenSkyPlus2/FAQs-OpenSkyPlus2.html"
         ]
       },

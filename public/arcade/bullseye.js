@@ -15,6 +15,7 @@
 // Once the ball has had its moment the page asks for the next one to be teed up
 // (POST /api/bullseye/next); a swing that comes sooner is played all the same.
 import { PLAYER_COLORS, PLAYER_MARKS, slotColor, slotMark, esc } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const PICK_KEY = 'sim-clash.bullseye.pick';
 const POP_MS = 2300;          // a ball's score keeps the screen this long before the next ball is teed up
@@ -35,8 +36,7 @@ const big = (text, cls = '', extra = '') => `<span class="mt-x ${cls}" style="--
 export function ftWords(ft) {
   if (ft == null) return '';
   if (ft === 0) return 'HOLED';
-  if (ft < 1) return `${Math.max(1, Math.round(ft * 12))} IN`;
-  return `${ft < 100 ? (Math.round(ft * 10) / 10).toFixed(1) : Math.round(ft)} FT`;
+  return U.near(ft, { up: true, fine: true });   // v5:units ("1.28 M", "20 CM" in metric)
 }
 
 /** What a ball says when it lands: { title, sub, tone: 'bull' | 'score' | 'blank' | 'miss' | 'bust' }. */
@@ -123,6 +123,7 @@ export class BullseyeUI {
     this.doc = ctx.doc || document;
     this.audio = ctx.audio || null;
     this.s = null;              // the game as shown
+    U.onUnits(() => { try { if (this.root) this._render(); } catch (_) { /* the next state draws it */ } });   // v5:units switched while this screen is up
     this.pend = undefined;      // a state waiting for the ball to stop (undefined: none; null is "no game")
     this.info = { arenas: [], bests: {}, nearest: null, nearestEver: null, defaults: null };
     this.lobby = { open: false, busy: false, error: '', players: [], arena: null, variant: 'high', rounds: 3, target: 100 };
@@ -382,12 +383,12 @@ export class BullseyeUI {
         ${mine ? `<span class="be-pips">${pips}</span>${s.turn && s.turn.mult > 1 ? `<em class="be-mult">NEXT ×${s.turn.mult}</em>` : ''}` : ''}
         ${fin}</div>`;
     }).join('');
-    const wind = s.arena.wind && Number.isFinite(s.arena.wind.mph) ? ` · ${s.arena.wind.mph} MPH` : '';
+    const wind = s.arena.wind && Number.isFinite(s.arena.wind.mph) ? ` · ${U.mph(s.arena.wind.mph)} ${U.mphWord(true)}` : '';   // v5:units
     this.hdr.className = `be-hdr be-n${s.players.length}`;
     this.hdr.innerHTML = `<div class="be-id"><button type="button" class="be-menu-btn" data-be="menu" title="Menu (Esc)"><i aria-hidden="true"></i>MENU</button>
         <span class="be-id-k">BULLSEYE · ${cd ? `COUNTDOWN ${s.options.target}` : 'HIGH SCORE'}</span>
         <b class="be-id-n">${esc(shout(s.arena.name))}</b>
-        <span class="be-id-r">${s.phase === 'done' ? 'GAME OVER' : `ROUND ${s.round} OF ${s.rounds}`}${s.arena.lengthYd ? ` · ${s.arena.lengthYd} YD` : ''}${esc(wind)}</span></div>
+        <span class="be-id-r">${s.phase === 'done' ? 'GAME OVER' : `ROUND ${s.round} OF ${s.rounds}`}${s.arena.lengthYd ? ` · ${U.yd(s.arena.lengthYd)} ${U.ydWord(true)}` : ''}${esc(wind)}</span></div>
       <div class="be-chips">${chips}</div>`;
     const darts = allDarts(s);
     this.mini.innerHTML = `<button type="button" class="be-mini-b" data-be="board" title="The board (B)">${boardSvg(s.rings, darts, { labels: true, last: s.lastBall ? s.lastBall.n : null })}
@@ -557,7 +558,7 @@ export class BullseyeUI {
       return `<button type="button" class="be-arena ${a.id === L.arena ? 'on' : ''}" data-be="arena" data-id="${esc(a.id)}">
         ${boardSvg(rings, [], { labels: false })}
         <span class="be-arena-n">${esc(shout(a.name))}</span>
-        <span class="be-arena-s">${a.lengthYd ? `${a.lengthYd} YD` : ''}${a.rings ? ` · ${a.rings.length} RINGS` : ''}${a.wind && Number.isFinite(a.wind.max) ? `<br>WIND ${a.wind.min} TO ${a.wind.max} MPH` : ''}</span></button>`;
+        <span class="be-arena-s">${a.lengthYd ? `${U.yd(a.lengthYd)} ${U.ydWord(true)}` : ''}${a.rings ? ` · ${a.rings.length} RINGS` : ''}${a.wind && Number.isFinite(a.wind.max) ? `<br>WIND ${U.mph(a.wind.min)} TO ${U.mph(a.wind.max)} ${U.mphWord(true)}` : ''}</span></button>`;
     }).join('') || '<span class="be-none">NO ARENA IS INSTALLED</span>';
     const seg = (key, options, cur) => `<div class="be-seg">${options.map(([v, label]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-be="${key}" data-v="${v}">${esc(label)}</button>`).join('')}</div>`;
     const cd = L.variant === 'countdown';
@@ -715,7 +716,7 @@ export class BullseyeUI {
     this.stray = { id: s.id, timer: setTimeout(() => this._strayHide(), STRAY_MS) };
     this.strayEl.className = 'mt-stray';
     this.strayEl.innerHTML = `<div class="mt-stray-card" role="alertdialog" aria-label="Stray ball?" style="--ms:${STRAY_MS}ms">
-      <span class="mt-stray-k">${e.speedMph != null ? `${Math.round(e.speedMph)} MPH · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S BALL</span>
+      <span class="mt-stray-k">${e.speedMph != null ? `${U.speed(e.speedMph, { up: true })} · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S BALL</span>
       <span class="mt-x mt-stray-t">STRAY BALL?</span>
       <div class="mt-stray-row">
         <button type="button" class="mt-menu-b mt-stray-undo" data-be="stray-undo"><i>U</i><b>UNDO</b></button>

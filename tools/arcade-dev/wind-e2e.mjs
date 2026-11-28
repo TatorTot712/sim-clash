@@ -271,15 +271,18 @@ async function main() {
   const shot = await swing(I7);
   if (check(Boolean(shot), 'solo: a tee shot was played')) drift(`solo ${windy.name}`, solo[2], aimDeg, shot);
 
-  // ----- a course that is not an arcade stage: the day's conditions, exactly
+  // ----- v6 the three-hole Arcade Classics (not an arcade stage): in the arcade each of its
+  // holes gets a roll of its own, from the range of the stage it is, the rest of the day kept
   const classics = fs.readdirSync(path.join(DATA, 'courses')).find((f) => /9900000000100\.json$/.test(f));
   if (check(Boolean(classics), 'the three-hole Arcade Classics course is built (not an arcade stage)')) {
     await post('/api/load-course', { cached: classics });
     c = await get('/api/conditions');
     say(`${(await get('/api/state')).courseName}: ${windOf(c.conditions)}, ${c.conditions.tempF} F`);
-    check(JSON.stringify(c.conditions) === JSON.stringify(day) && c.stageWind === null && c.day === null, 'a course that is not an arcade stage: the day\'s conditions are back', JSON.stringify(c.conditions));
-    await post('/api/reset');
-    check(JSON.stringify((await get('/api/state')).conditions) === JSON.stringify(day), 'and a restart there rolls nothing');
+    check(c.stageWind && c.stageWind.rolled && c.conditions.tempF === day.tempF, 'the Arcade Classics: a wind for its hole, the day\'s air kept', JSON.stringify(c.stageWind));
+    const first = c.stageWind;
+    await post('/api/next-hole');
+    const next = (await get('/api/conditions')).stageWind;
+    check(next && next.rolled && `${next.mph}/${next.dirDeg}` !== `${first && first.mph}/${first && first.dirDeg}`, 'and its next hole a wind of its own', JSON.stringify(next));
   }
   const kept = JSON.parse(fs.readFileSync(path.join(DATA, 'conditions.json'), 'utf8')).conditions;
   check(kept.windMph === day.windMph && kept.windFromDeg === day.windFromDeg && kept.tempF === day.tempF, 'conditions.json still holds the day\'s conditions', JSON.stringify(kept));

@@ -49,6 +49,11 @@ if (!app.requestSingleInstanceLock()) {
   // Packaged builds run from a read-only app.asar; redirect the writable data
   // dir (course cache) to per-user AppData. Dev + headless (node server.js)
   // keep the repo's data/ via the env-var default in lib/course.js.
+  // v6:units the PC's own region, for the units a first run starts in (lib/settings.js regionUnits:
+  // metres outside the few countries that play golf in yards). Read from Windows, sent nowhere.
+  if (!process.env.BIRDIE_COUNTRY) {
+    try { const c = app.getLocaleCountryCode(); if (/^[A-Za-z]{2}$/.test(c || '')) process.env.BIRDIE_COUNTRY = c.toUpperCase(); } catch (_) { /* unknown: yards */ }
+  }
   if (app.isPackaged) {
     // v2:release an installed app has no terminal: keep what it prints in <user data>/logs/game.log
     require('./lib/app-log').installFileLog({ dir: path.join(app.getPath('userData'), 'logs') });
@@ -86,10 +91,22 @@ if (!app.requestSingleInstanceLock()) {
     const splashOf = (opts) => shell.splashUrl(asGame ? product : { ...product, name: title, wordmark: ['OPEN', 'BIRDIE'], tagline: '' }, opts);
     const prefsFile = path.join(app.getPath('userData'), 'window.json');
     const prefs = shell.readWindowPrefs(prefsFile);
+    // v5:display The display the game is shown on (SETTINGS > DISPLAY, or Shift+F11 for the next
+    // one). The choice is kept in window.json as { display: { id, bounds } } and found again by
+    // its id, else by its exact bounds (lib/app-shell.js pickDisplay). No choice, or a display
+    // that is not connected now: the window is opened exactly as before (the primary display),
+    // and the choice is kept for when that display is back.
+    const scr = require('electron').screen || null;
+    const displays = () => { try { return scr ? scr.getAllDisplays() : []; } catch (_) { return []; } };
+    const primaryId = () => { try { return scr ? scr.getPrimaryDisplay().id : null; } catch (_) { return null; } };
+    const WINDOW = { width: 1600, height: 900 };
+    const startOn = shell.pickDisplay(displays(), prefs.display);
+    const startAt = startOn ? shell.windowBoundsOn(startOn, WINDOW) : null;
     win = new BrowserWindow({
       fullscreen: prefs.fullscreen,
       width: 1600,
       height: 900,
+      ...(startAt || {}),   // v5:display on the chosen display (full screen there); nothing added when none is chosen
       show: false,
       autoHideMenuBar: true,
       backgroundColor: asGame ? product.colors.ink : '#0a160e',
@@ -116,10 +133,79 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(reveal, 2000);   // whatever happens to the splash, the window appears
     win.loadURL(splashOf()).catch(() => { /* the game page follows anyway */ });
     const toggleFullScreen = () => { if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); };
-    win.on('enter-full-screen', () => shell.writeWindowPrefs(prefsFile, { fullscreen: true }));
-    win.on('leave-full-screen', () => shell.writeWindowPrefs(prefsFile, { fullscreen: false }));
+    let moving = false;   // v5:display a move between displays leaves and enters full screen itself: not the player's choice
+    win.on('enter-full-screen', () => { if (moving) return; prefs.fullscreen = true; shell.writeWindowPrefs(prefsFile, prefs); });
+    win.on('leave-full-screen', () => { if (moving) return; prefs.fullscreen = false; shell.writeWindowPrefs(prefsFile, prefs); });
+
+    // v5:display ---- which display the game is on
+    let onDisplay = startOn ? startOn.id : primaryId();   // the display the window is on, as last seen (it opens on the primary when none is chosen)
+    win.on('moved', () => { currentId(); });               // dragged to another display while windowed
+    const currentId = () => {
+      try { if (scr && win && !win.isDestroyed()) onDisplay = scr.getDisplayMatching(win.getBounds()).id; } catch (_) { /* the last one known */ }
+      return onDisplay != null ? onDisplay : primaryId();
+    };
+    // Put the window on a display, keeping full screen. remember: this is the player's choice
+    // (the setting, the shortcut); not when the game only steps aside for a display that went away.
+    const moveTo = (display, { remember = false } = {}) => {
+      if (!display || !win || win.isDestroyed()) return false;
+      const full = win.isFullScreen();
+      const place = () => {
+        try {
+          if (win && !win.isDestroyed()) { win.setBounds(shell.windowBoundsOn(display, WINDOW)); if (full) win.setFullScreen(true); }
+        } catch (error) { console.error(`[window] could not move to display ${display.id}: ${error && error.message}`); }
+        moving = false;
+      };
+      moving = true;
+      onDisplay = display.id;
+      if (remember) {
+        prefs.display = { id: display.id, bounds: { x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height } };
+        prefs.fullscreen = full;
+        shell.writeWindowPrefs(prefsFile, prefs);
+      }
+      try {
+        if (full) {
+          win.setFullScreen(false);
+          // where leaving full screen takes a moment (macOS), the window is placed when it has left
+          if (win.isFullScreen()) { win.once('leave-full-screen', place); return true; }
+        }
+      } catch (_) { /* placed anyway */ }
+      place();
+      return true;
+    };
+    const chooseDisplay = (id) => moveTo(displays().find((d) => d.id === id) || null, { remember: true });
+    const nextDisplay = () => {
+      const next = shell.nextDisplay(displays(), currentId());
+      if (!next) { console.log('[window] Shift+F11: there is no other display to move to'); return false; }
+      return moveTo(next, { remember: true });
+    };
+    // the settings screen asks through the game server (lib/display-bridge.js): the page has no other way in
+    require('./lib/display-bridge').register({
+      nonce: srv.primaryNonce,
+      list: () => shell.displayList(displays(), { primaryId: primaryId(), currentId: currentId() }),
+      choose: chooseDisplay,
+      next: nextDisplay,
+    });
+    if (scr && typeof scr.on === 'function') {
+      // the display the game is on was unplugged or switched off: onto the chosen one if it is
+      // still there, else the primary. The choice itself is kept.
+      scr.on('display-removed', (_event, gone) => {
+        if (!win || win.isDestroyed() || !gone || gone.id !== onDisplay) return;
+        const list = displays();
+        const to = shell.pickDisplay(list, prefs.display) || list.find((d) => d.id === primaryId()) || list[0] || null;
+        console.log(`[window] display ${gone.id} is gone: the game moves to display ${to ? to.id : 'none'}`);
+        moveTo(to);
+      });
+      // the chosen display is back (a projector switched on after the game): the game returns to it
+      scr.on('display-added', (_event, added) => {
+        if (!win || win.isDestroyed() || !added || !prefs.display) return;
+        const want = shell.pickDisplay(displays(), prefs.display);
+        if (want && want.id === added.id && want.id !== currentId()) { console.log(`[window] display ${added.id} is back: the game returns to it`); moveTo(want); }
+      });
+    }
+    let displayKeyGlobal = false;   // Shift+F11 is a global shortcut once the game is up; until then, and if another program holds it, the window reads the key itself
     win.webContents.on('before-input-event', (event, input) => {
       if (input && input.type === 'keyDown' && input.key === 'Enter' && input.alt && !input.control && !input.meta) { event.preventDefault(); toggleFullScreen(); }
+      if (input && input.type === 'keyDown' && input.key === 'F11' && input.shift && !input.alt && !input.control && !input.meta && !displayKeyGlobal) { event.preventDefault(); nextDisplay(); }   // v5:display
     });
 
     try {
@@ -148,6 +234,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('child-process-gone', (_e, details) => console.error(`[window] ${details && details.type} process gone: ${details && details.reason}`));
 
     globalShortcut.register('F11', toggleFullScreen);
+    displayKeyGlobal = globalShortcut.register('Shift+F11', nextDisplay) !== false;   // v5:display the game to the next display, also when it opened on a screen nobody can see
   });
 
   app.on('will-quit', () => { globalShortcut.unregisterAll(); stopWatcher(); });

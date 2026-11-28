@@ -24,9 +24,11 @@ export function windWords(mph, fromDeg, aimDeg) {
   return { short, long, rel };
 }
 
-const signed = (v, unit = 'yd') => {
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
+const signed = (v, unit = U.ydWord()) => {   // v5:units (v: yards)
   if (!Number.isFinite(v)) return '–';
-  const r = Math.round(v);
+  const r = Math.round(U.yd(v));
   return r === 0 ? `0 ${unit}` : `${r > 0 ? '+' : '−'}${Math.abs(r)} ${unit}`;
 };
 
@@ -41,6 +43,7 @@ export class ConditionsUI {
     this._buildCompass();
     this._bindSliders();
     $('cond-widget').onclick = () => this.toggle();
+    U.onUnits(() => { try { this._renderWidget(); } catch (_) { /* drawn with the next conditions */ } });   // v5:units the wind dial's number
     this.load();
   }
 
@@ -94,10 +97,10 @@ export class ConditionsUI {
     const ww = windWords(c.windMph, c.windFromDeg, this.aimDeg);
     const off = e.windOfflineYd;
     const tiles = [
-      ['WIND', e.windCarryYd, c.windMph >= 1 ? `${ww.short}${Math.abs(off) >= 1 ? ` · ${Math.abs(Math.round(off))}${off > 0 ? 'R' : 'L'}` : ''}` : 'calm'],
-      ['AIR', e.airCarryYd, `${Math.round(c.tempF)}°F · ${Math.round(c.altitudeFt).toLocaleString()} ft`],
+      ['WIND', e.windCarryYd, c.windMph >= 1 ? `${ww.short}${Math.abs(off) >= 1 ? ` · ${Math.abs(Math.round(U.yd(off)))}${off > 0 ? 'R' : 'L'}` : ''}` : 'calm'],
+      ['AIR', e.airCarryYd, `${Math.round(c.tempF)}°F · ${Math.round(U.ft(c.altitudeFt, 0)).toLocaleString()} ${U.ftWord()}`],
       ['GROUND', e.firmnessRollYd, `${firmnessLabel(c.firmness)} fairways`],
-      ['SLOPE', -(e.elevationYd ?? 0), Number.isFinite(pred.elevationFt) ? `${Math.abs(Math.round(pred.elevationFt))} ft ${pred.elevationFt >= 0 ? 'up' : 'down'}` : ''],
+      ['SLOPE', -(e.elevationYd ?? 0), Number.isFinite(pred.elevationFt) ? `${Math.abs(Math.round(U.ft(pred.elevationFt)))} ${U.ftWord()} ${pred.elevationFt >= 0 ? 'up' : 'down'}` : ''],
     ];
     box.innerHTML = tiles.map(([k, v, why]) => {
       const cls = !Number.isFinite(v) || Math.round(v) === 0 ? 'zero' : v > 0 ? 'pos' : 'neg';
@@ -115,11 +118,11 @@ export class ConditionsUI {
     // the dial's arrow points the way the wind blows (drawn pointing down at the golfer:
     // wind from the target, i.e. into), turned by where it comes from relative to the line
     $('cw-arrow').style.transform = `rotate(${(c.windFromDeg || 0) - this.aimDeg}deg)`;
-    $('cw-wind').textContent = mph < 1 ? 'Calm' : `${Math.round(mph)} mph${c.gustMph >= 1 ? ` G${Math.round(mph + c.gustMph)}` : ''}`;
+    $('cw-wind').textContent = mph < 1 ? 'Calm' : `${U.speed(mph)}${c.gustMph >= 1 ? ` G${Math.round(U.mph(mph + c.gustMph))}` : ''}`;   // v5:units
     const bits = [];
     if (mph >= 1) bits.push(ww.short);
     bits.push(`${Math.round(c.tempF ?? 70)}°F`);
-    if ((c.altitudeFt ?? 0) >= 500) bits.push(`${(c.altitudeFt / 1000).toFixed(1)}k ft`);
+    if ((c.altitudeFt ?? 0) >= 500) bits.push(`${(U.ft(c.altitudeFt, 0) / 1000).toFixed(1)}k ${U.ftWord()}`);
     bits.push(firmnessLabel(c.firmness ?? 0.5));
     $('cw-sub').textContent = bits.join(' · ');
   }
@@ -201,7 +204,7 @@ export class ConditionsUI {
     $('cmp-arrow').style.transform = `rotate(${rel}deg)`;
     $('cmp-arrow').style.opacity = this.c.windMph >= 1 ? 1 : 0.3;
     const ww = windWords(this.c.windMph, this.c.windFromDeg, this.aimDeg);
-    $('ce-wind-read').textContent = this.c.windMph >= 1 ? `${Math.round(this.c.windMph)} mph` : 'Calm';
+    $('ce-wind-read').textContent = this.c.windMph >= 1 ? U.speed(this.c.windMph) : 'Calm';
     $('ce-wind-rel').textContent = this.c.windMph >= 1 ? ww.long : 'Drag the dial to add wind';
   }
 

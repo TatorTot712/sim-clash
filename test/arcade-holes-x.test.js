@@ -76,7 +76,7 @@ const onHero = (id, g, r) => {
   const { box, z, zMax = z } = WANT[id].hero;
   return r.penalty === 0 && r.end.x >= box[0] && r.end.x <= box[2] && r.end.y >= box[1] && r.end.y <= box[3] && zAt(g, r) > z - 3 && zAt(g, r) < zMax + 3;
 };
-const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker'];
+const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker', ...require('../lib/hard-surfaces').HARD_KINDS];   // (hard: rock, a roof, a deck are lies too)
 
 // A caddie with plain balls. From where the ball lies: the swing whose predicted finish is
 // nearest the flag (a metre still to climb counts as CLIMB metres), dry and in bounds, aimed
@@ -181,7 +181,7 @@ test('extreme stages: huge and vertical', () => {
     if (id === 'dragons-spine') assert.ok(want.hero.z - pinZ > 35 && pinZ - teeZ > 5, `${id}: the green is in the caldera, ${(want.hero.z - pinZ).toFixed(0)} m below the Spine`);
     // every bank a ball must climb holds a ball: rough, never steeper than half
     const slopeAt = (x, y) => { const gr = g.terrain.grad(x, y); return Math.hypot(gr.dx, gr.dy); };
-    const banks = { 'sky-fortress': [[0, 100], [0, 140], [0, 230], [0, 270], [-74, 390], [74, 390]], 'dragons-spine': [[0, 240], [0, 280], [110, 190], [80, 480]], 'summit-express': [[4, 150], [4, 180], [6, 244], [8, 454], [-45, 566]] }[id];
+    const banks = { 'sky-fortress': [[0, 100], [0, 140], [0, 230], [0, 270], [-74, 390], [74, 390]], 'dragons-spine': [[0, 240], [0, 280], [110, 190], [80, 474] /* (hard: 80, 480 is under the idol that stands on the bank, a solid now) */], 'summit-express': [[4, 150], [4, 180], [6, 244], [8, 454], [-45, 566]] }[id];
     for (const [x, y] of banks) {
       assert.equal(g.surfaceAt(x, y), 'rough', `${id}: the bank at (${x}, ${y})`);
       assert.ok(slopeAt(x, y) > 0.25 && slopeAt(x, y) < 0.5, `${id}: the bank at (${x}, ${y}) slopes ${(slopeAt(x, y) * 100).toFixed(0)} %`);
@@ -316,7 +316,7 @@ test('extreme stages: a Rocket that misses has somewhere to finish, and 12 degre
       const r = swing(g, { speed, ...miss });
       assert.ok(r && LIES.includes(r.lie), `${id}: ${speed} mph ${JSON.stringify(miss)}: ${where(g, r)}`);
       assert.doesNotMatch(r.note || '', /Out of bounds/, `${id}: ${speed} mph ${JSON.stringify(miss)}: ${where(g, r)}`);
-      assert.equal(g.surfaceAt(r.end.x, r.end.y), r.lie);
+      assert.equal(g.surfaceAt(r.end.x, r.end.y, Number.isFinite(r.end.z) ? r.end.z + 0.05 : undefined), r.lie);
     }
   }
   // Sky Fortress: 12 degrees wide still holds a bastion; Summit Express: the aretes feed it back

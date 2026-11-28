@@ -3,6 +3,264 @@
 All notable changes to Sim Clash are documented here. Sim Clash is a fork of Open-Birdie;
 Open-Birdie's own changelog, as it stood when this fork was made, follows below the line.
 
+## [1.0.0-beta.4] - 2026-11-28
+
+### Rivals and handicaps
+- **RIVALS: one player against twelve computer-controlled characters, level 1 to 12. Not
+  yet played on a real bay.** A new entry in the main menu (and a 1 PLAYER button in the
+  VERSUS lobby) opens a ladder: beat a rival to unlock the next, replay any you have
+  reached, one to three stars each, coins for a first win. Levels 4, 8 and 12 are bosses
+  with a best of five. A rival plays the same game as a player, with one difference: it
+  putts at the real cup with no putting assist (a player has the arcade's putting help).
+  Its turn produces launch numbers that go down the path a launch monitor's shot takes
+  (same physics, wind, hazards, gadgets, power-ups, scoring), drawn from a swing model with its own scatter and
+  mishits, after it has weighed its options by imagining each many times through the
+  game's own shot code. It never knows a result in advance and nothing is fudged. Each has
+  a style you can see (the long wild hitter, the plodder who lays up, the gambler, the
+  wind reader, the putter, the one who hoards power-ups for the last hole, the one who
+  plays tricks on you early). The rival sits in a box at the left of the play screen,
+  watches your swing and has something to say about it (TRASH TALK: ON / OFF; every line
+  is clean). A real swing that arrives during the rival's turn is not counted and the
+  screen says so; SPACE skips the wait. Rivals have no profile, earn nothing and are in no
+  record: the ladder is the player's. All skill numbers are estimates
+  (`docs/rival.md`, `lib/rivals.js`, `lib/rival-*.js`, `public/arcade/rival*.js`).
+- **You can watch a rival hit.** On its turn a rival now stands over its ball as a 3D figure
+  with a club, takes its address, swings and holds its finish as the ball leaves; chips and
+  putts are shorter strokes of the same swing. The camera comes closer for it and the
+  player's own controls step aside, so the screen is the scoreboard, the rival and the shot.
+  Not yet seen on a real bay (`docs/rival.md` "The figure at the ball").
+- **A rival's turn, polished from recordings of the whole exchange.** The picture GLIDES to
+  the rival's ball (one eased move lifted over the course; it used to lurch there low
+  through the turf) with the rival's small banner riding along, and the figure is never
+  frozen at address: it settles into its stance, breathes, looks down the line at its
+  target, waggles, presses its weight forward and swings, each character in its own manner
+  (the loudmouth fidgets, the champion is still, the robot moves in steps). It holds its
+  finish, lets it go and watches its ball; a putt that drops gets a fist pump, a miss a
+  slump. The camera frames each shot so its target can be read (a putt and a chip show the
+  hole), pushes in slowly and steps round trees, props, gadgets and banks. The player's own
+  HUD stays aside while the rival's ball flies instead of jumping back at impact; a rival
+  playing twice in a row gets its result's moment before it walks to the next ball; the
+  figure leaves once the camera has moved off it, never in plain view. The club now soles
+  behind the ball (it hovered 8 cm over the turf) and a putt's stroke grows with its length.
+  The figure is shaded like the stage's set pieces, has a contact shadow on every graphics
+  level and is loaded when the match starts. The rival's line-up beat is 4 s (was 3.4 s).
+  Measured before and after in `docs/rival.md` "The exchange, beat by beat". Not yet seen on
+  a real bay.
+- **The rival box is much smaller.** While a rival only watches it is the face alone, above
+  the shot card (it used to sit partly on top of the card); its line appears beside it, not
+  over it.
+- **Rivals say more, and are heard.** A big moment (a great shot, a duff, water, a holed or a
+  missed short putt, a change of lead) is always answered, a plain good or poor shot three
+  times in four after one quiet shot. A rival's line is no longer cut off by the announcer:
+  whoever is speaking finishes and the other speaks straight after, and a recording waits up
+  to 6 s for its turn (2.5 s lost most of them to the shot callouts).
+- **A rival can take a seat in PARTY.** Slots 2 to 4 of the party lobby list the rivals
+  PLAYER 1 has opened on their ladder: every one they have beaten, and the next one, not
+  beaten yet. A game with a rival in it pays nobody (RIVAL PLAYING · NO PRIZES) and does
+  not count on the ladder.
+- **A rival never speaks after you have left the match.** Its recorded line could wait up
+  to 6 s for the announcer and start over the winner screen, the menu or a lobby; when the
+  match ends, is left or a lobby opens, the rival's waiting and playing lines are dropped
+  (the announcer's own carry on) (`public/arcade/voice/queue.js` `dropClips`,
+  `ArcadeAudio.stopClips`).
+- For testing: `SIMCLASH_RIVALS=all` opens all twelve rivals while the game runs, without
+  writing anything to the saved ladder.
+- **Help levels now help the swing too.** HELP 1 to 3 (per player, in both lobbies and on
+  the RIVALS screen) already gave easier putting, extra power-ups and a forward tee. Each
+  level now also lengthens a slow ball (up to +20 %, +35 %, +50 %, fading to nothing for a
+  fast one, so a harder swing always goes farther), lifts a topped ball to a launch angle
+  that flies, and starts every shot straighter. The boost and the lift are for full swings:
+  they fade out between 120 and 60 yd from the pin and there are none inside 60 yd, and a
+  putt gets none of the swing help (its help is the putting level). The shot card shows the launch monitor's
+  own numbers with a tag such as HELP +35 %. A helped drive does not count for the longest
+  drive of a match, the carry challenges or an ABSOLUTE BOMB; its points, coins and strokes
+  count as played. The level a player last used is remembered with the player
+  (`lib/handicap.js`, `docs/modes.md` "Handicaps").
+
+### Play
+- **The camera at the foot of a wall.** A ball lying within a few metres of a sheer face that
+  is behind it (the back wall of the Upper Court or the Glacier Cirque after a long Rocket)
+  put the address camera on top of the wall, looking at nothing but ground, and the view
+  from above lost the ball behind the wall's top edge. Neither stands further behind the
+  ball than the foot of such a wall now (`public/render/see-over.js` `roomBehind`). And the
+  ball camera no longer dives to the ground and looks straight up the face when a ball
+  flies into a wall: it stays in the air on the side the ball came from, a little above the
+  ball, and comes down with it (`public/render/flight-camera.js`).
+- **The Rocket routes on Pharaoh's Gate and Frostbite Ridge hold again.** With rock playing
+  hard, the sloping city wall behind the Upper Court and the headwall behind the Glacier
+  Cirque fired a Rocket straight back over the green: only about 40 % of Rocket swings
+  finished on either shelf, and the usual 120 to 150 mph swing was exactly the one that
+  failed. Both back walls and the two faces behind the greens are now sheer, so a ball
+  that flies into one comes off it downward; the Upper Court is 96 m deep and the cirque's
+  floor 90 m, and there is a mown snowfield on top of Frostbite's headwall for the longest
+  swing of all. Measured over 480 Rocket swings a hole (105 to 172 mph, four launch
+  angles, four degrees either side, calm and the hole's strongest wind from three
+  quarters): Pharaoh's Gate 92 % on the court or the city roof (was 40 %), the rest down by
+  the green; Frostbite Ridge holds every straight Rocket from 128 mph up, in the cirque or
+  on top of the headwall, and most from 120; a slower one drops into the hollow behind the
+  green, as it did before. Water penalties from a
+  Rocket on these two holes went from 19 in 960 to 2. Not yet played on a real bay
+  (`tools/arcade-holes/holes/pharaohs-gate.js`, `frostbite-ridge.js`).
+- **Hard surfaces and solid set pieces.** The simulation knew turf, sand and water only, so a
+  ball that hit Skull Rock, a canyon wall or a harbour hut checked up as if on rough or flew
+  through a picture. Rock, stone, cart path, wood and metal are surfaces now (a high, lively
+  bounce, little lost along them, no bite), in both ground models: the steep unmown ground an
+  arcade stage draws as rock, the sea's rocks, and the hard set pieces (spires, statues,
+  temples, castles, huts, boats, a bridge's deck, the stands...) stand as solids sized from
+  the models the page draws. The tests hold that across a sweep of shots on every stage no
+  ball ends inside a solid or the ground, none comes to rest on a set piece, a ball at rest
+  on rock is graded as in the rough, a drop is never made onto a hard face, and the line-up
+  sees the rebound the game plays. Each hard kind throws up its own burst and sound at the
+  server's time (`lib/hard-surfaces.js`, `public/render/impact-fx.js`). Not yet played on a
+  real bay.
+- **A dead lie is left by itself.** When no realistic swing gets the ball out (a rock face,
+  a bank no swing leaves), the free DROP ON THE LINE is taken a beat after it is offered, so
+  the ball is on the green spot when the shot is set up: STUCK HERE: MOVING YOU TO THE GREEN
+  SPOT · NO PENALTY. Once per lie; taken back, it is offered as before. A drop that costs a
+  stroke is never taken for you (`public/arcade/arcade.js`, `public/aim-readout.mjs`).
+- **The aim line holds still, and a mark on it reads its distance.** The aim follows AUTO's
+  answer a few times at most per lie and club, so an answer that kept moving can no longer
+  swing it to and fro. A click on the map puts a MARK on the aim line, as far out as you like,
+  and the shot card reads TO AIM MARK beside the pin's distance, with what it plays like when
+  it is above or below you and the gadgets on the line (`public/aim-readout.mjs`,
+  `public/lineup.js`).
+- **Tap-ins roll in, and are 3 ft.** A conceded tap-in (or gimme) is played out on screen:
+  the ball runs on into the cup and drops. The default tap-in distance is now
+  3 ft (was 8). A saved game or settings file from before that still has the old default of
+  8 ft is read once as 3; any other distance a player chose is kept (`lib/arcade.js`,
+  `lib/settings.js`).
+- **Every power-up ball says what it does to your shot,** in one line on every screen that
+  shows a ball (the dock, the ball bag, the chests, the stage intro, HOW TO PLAY). Each line is
+  held by a test to the game's own simulation for drivers from 80 to 175 mph of ball speed,
+  a 7-iron and a wedge, in both ground models; where one number is not true for everyone it
+  gives a range: Rocket 2X TO 2.5X YOUR DRIVE, Titan 25% TO 45% FARTHER, Feather 15% TO 50%
+  MORE CARRY, Homing 75% TO 95% STRAIGHTER, Moonball FLIES 2X TO 3X HIGHER, ABOUT AS FAR,
+  Fireball FLIES A THIRD FARTHER, THEN A LONG ROLL, Bouncy UP TO 15% FARTHER, Gust UP TO 50
+  YARDS SIDEWAYS. The taglines on the site and in the docs say the same
+  (`lib/ball-effects.js`, `public/arcade/ball-effects.js`).
+- **No slow motion at impact.** A shot of 95 mph or more, and every Rocket ball, used to get
+  a 0.35x "strike" window over its first 0.08 s with the letterbox and a tag. It is gone:
+  slow motion only ever comes by the pin, and a test sweeps drives, irons, wedges, chips and
+  putts with every ball in both ground models to hold that every window stays within 3 m of
+  the pin and none starts in the first second of a full shot (`public/arcade/feel.js`).
+- **A wind for every hole of every course.** In the arcade each hole of the three-hole
+  Arcade Classics now gets a roll of its own, from the range of the stage it is, and a real
+  course's holes get one each too, within 3 mph of the day's wind, the rest of the day's
+  conditions kept (they used to share the day's one wind) (`lib/arcade-wind.js`).
+- **For developers: an opt-in ground model.** With `SIMCLASH_GROUND=spin` in the environment
+  bounces come from the ball's spin meeting turf that gives way (backspin checks or pulls a
+  ball back, a steep or fast landing bounces less, a skimming ball scuttles) instead of from
+  the table, for every shot and its preview. Off by default; nothing is passed without it. Its
+  constants are from the literature and tuning, not from measured bounces
+  (`lib/ground-spin.js`).
+- **No looping audio left in the code.** The continuous crowd bed (off by default, behind an
+  `ambience` switch nothing turned on) and its whoop timer are removed; a test plays every
+  cue on a fake Web Audio and finds no looping source left running.
+
+### Connecting
+- **Square Golf looks for the next ball again after every shot.** With the standalone Square
+  connector, a Square Golf Home Edition could register a shot and then stop searching until
+  the player changed clubs. The game now sends Square a Ready reply (code 202) about two
+  seconds after it acknowledges a shot, and again on the new connection when Square drops
+  the link and resends the shot (which is still played once). Only a connector that
+  identifies itself as SquareGolf is sent it. Contributed by tedwash, who tested it on a
+  physical Square Golf Home Edition (`lib/openconnect.js`, `test/openconnect.test.js`).
+- **Rela is now the first choice for a SkyTrak.** A player reported that the game worked
+  with Rela "out of the box"; which launch monitor they used was not stated, and it is
+  still untested here. Rela is a free connector by a hobbyist that sends shots the way
+  GSPro takes them. The wizard has a GET RELA button and ticks the steps it can see.
+  OpenSkyPlus2 stays listed as the alternative. GolfJoy units move from "not supported" to
+  "community / unofficial" on the strength of Rela's own device list, and Rela is named
+  as an alternative for the GC2, Mevo+, Garmin R10, Full Swing KIT, Square and NOVA
+  (`lib/launch-monitors.json`, `docs/launch-monitors.md`).
+- **The OpenLaunch NOVA connects without a connector. Untested on a real NOVA.** It was
+  listed as not supported; it is now "expected to work". OpenLaunch publishes a local
+  interface for the NOVA, so the game finds the NOVA on the network by itself (mDNS,
+  `_openapi-nova._tcp`) and connects out to it (TCP 2921). The NOVA pushes each shot in
+  Open Connect shape; the game hands it to the same reader a connector's shot goes
+  through, so the shot view, the wizard's test ball, the "that looks wrong" hints and the
+  games are unchanged. The game only listens: it sends the NOVA nothing. This was written
+  from OpenLaunch's developer guide and tried against a stand-in written from that guide.
+  Nobody has hit a ball with a NOVA into this game yet (`lib/nova.js`, `lib/mdns.js`,
+  `lib/connect.js`, `lib/launch-monitors.json`, `docs/launch-monitors.md`).
+- **The wizard follows the search.** For a NOVA the steps read SEARCHING FOR YOUR NOVA...,
+  then FOUND: and its name with a tick, then CONNECTED, then the usual test ball. When
+  several NOVAs answer it lists them by name and serial number to choose from. When none
+  answers it says what to check (is it on, is it on the same network, some routers block
+  discovery) and takes the NOVA's address as typed instead. The choice and the address are
+  remembered (`public/arcade/connect.js`, `POST /api/connect/nova`).
+- The game looks for a NOVA only while the NOVA is the chosen launch monitor. It adds no
+  dependency: discovery is a small DNS-SD browser on Node's own `dgram`.
+- **No dead ends in the NOVA's steps.** When a NOVA that was found stops answering (FOUND IT,
+  BUT IT DID NOT ANSWER), when one that was connected drops (THE NOVA DISCONNECTED) and when
+  this PC cannot search the network, the steps offer the field for its address and SEARCH
+  AGAIN, which starts the search afresh (`lib/nova.js` `searchAgain`, `POST /api/connect/nova
+  { search: true }`).
+- **The launch-monitor list agrees with itself.** The FlightScope X2 has its own entry,
+  "community / unofficial" through Rela (Rela's documentation names the Xi/X2; untested
+  here), instead of sitting with the units that have no way in; the roadmap no longer says a
+  closed plug-in is the only way to a SkyTrak; Rela's notes give the game's own port; the
+  Uneekor steps ask nothing of a player (the environment variables are a developer's note).
+
+### Settings
+- **Metres are easy to find.** Players kept asking for a metric version, and the UNITS
+  setting was a row in SETTINGS nobody saw. The main menu now carries a YARDS / METRES
+  switch in its top right corner (key U), and a first start picks by the PC's own country:
+  yards in the United States, Canada, the United Kingdom, Ireland and Japan, metres
+  everywhere else (Electron's `app.getLocaleCountryCode`, read on the PC and sent nowhere).
+  A settings file from before UNITS existed is treated the same way, once; a choice the
+  player made is never changed (`lib/settings.js` `regionUnits`, `public/arcade/shell.js`).
+- **The main menu fits again.** RIVALS made seven games in the left column and the seventh
+  (PRACTICE) ran down into the key hints at the foot of the screen. The rows are a little
+  shorter when there are seven.
+- **UNITS: YARDS or METRES** (SETTINGS). A player asked for it: "i have no clue how far 23 feet
+  or 60 yards is". METRES writes long distances in whole metres (164 YD reads 150 M), short
+  ones with a decimal (23 FT reads 7.0 M, under a metre in centimetres), heights in metres and
+  ball speed and wind in km/h. It applies at once on every screen that is up and is
+  remembered (`settings.json`, `units: 'yd' | 'metric'`). Only the text changes: every number
+  the game keeps, compares or sends stays in yards, feet and mph, and with YARDS (the default)
+  every screen reads exactly as before. One formatter does it for the page and for Node
+  (`public/units.mjs`); sentences the server writes (commentary, score reasons, duel calls,
+  challenges, highlight titles) are rewritten on the page as they are shown, so a challenge
+  reads "Carry a drive 183 metres" while its threshold is still 200 yards. Not following the
+  setting: the aim map's and the side view's grids keep their yard lines' places (metric
+  labels), a breakable wall's painted speed changes with the next stage, the simulator's own menus (course scorecards, the conditions
+  editor's sliders, the practice games menu), the site and the docs. Not checked at a bay.
+  Since: a range written with a hyphen converts both ends ("12-18 MPH" reads 19-29 KM/H),
+  the stage notes give heights in feet and widths in yards (they mixed in metres) so they
+  convert, the view-over marker's height follows the setting (it always said metres), the
+  connection wizard's THAT LOOKS WRONG lines follow it, and the TEST SWING panel's speed is
+  written again when the setting changes.
+- **DISPLAY: choose which screen the game is on** (SETTINGS, in the desktop app). A player
+  with a projector and a control screen could not get the game off "Monitor 1". The setting
+  lists the connected displays left to right (1, 2, 3, their size, which is the main one; the
+  lit one is where the game is), moves the game at once, keeps full screen, and is
+  remembered (`window.json`, by the display's id, else by its exact position and size).
+  **Shift+F11** moves the game to the next display, for when it opened on a screen nobody
+  can see. A remembered display that is not connected: the game opens on the main display
+  as before and keeps the choice; a display unplugged while the game is on it: the game moves
+  to one that exists, and returns when the chosen one is back. The page asks through the
+  game server (`/api/display`, answered by `main.js` through `lib/display-bridge.js`): no
+  preload script, `contextIsolation` stays on, and only the game's own window on this PC can
+  move it. Tested against a fake Electron with two displays; not tried on real second-monitor
+  hardware.
+
+### Known issues
+- The NOVA connection has not been tried on a real NOVA. If you have one, a report of what
+  the wizard shows is the most useful thing you can send.
+- Windows Firewall: no new question is expected, but if the question the game asked on its
+  first start was not answered with Allow, Windows can drop the NOVA's answers to the
+  search. Typing the NOVA's address in the wizard still works. This is reasoned from how
+  Windows Firewall is documented to behave; it was not observed.
+
+### Updates
+- **The title screen says when a newer version is out.** A quiet chip beside the version,
+  `UPDATE AVAILABLE: 1.0.0-beta.5 · GET IT`, opens the install page on simclashgolf.com in
+  your own browser; the game never downloads or installs anything itself. It asks GitHub once
+  a day at most (the latest release, with nothing about you or your PC in the request), keeps
+  the answer in `update-check.json`, and never shows it during play. SETTINGS > CHECK FOR
+  UPDATES turns it off, and then no request is made at all (docs/sim-clash-shell.md "Updates").
+
 ## [1.0.0-beta.3] - 2026-11-26
 
 A small build about getting connected. The game, its stages and its rules are the ones of

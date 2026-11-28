@@ -226,7 +226,7 @@ function lmDevice(d) {
     if (d.steps && d.steps.length) parts.push(`<h4>Steps</h4><ol class="steps slim">${d.steps.map((x) => `<li><p>${lmFill(x, d)}</p></li>`).join('')}</ol>`);
     if (d.settings && d.settings.length) parts.push(`<h4>What to type into it</h4><dl>${d.settings.map((x) => `<dt><code>${esc(x.label)}</code></dt><dd>${lmFill(x.value, d)}</dd>`).join('')}</dl>`);
     if (d.notes && d.notes.length) parts.push(`<h4>Good to know</h4><ul>${li(d.notes)}</ul>`);
-    if (d.alternatives && d.alternatives.length) parts.push(`<h4>Other connectors</h4><ul>${d.alternatives.map((a) => `<li>${lmLink(a)} (${esc(a.license)}). ${esc(a.note || '')}</li>`).join('')}</ul>`);
+    if (d.alternatives && d.alternatives.length) parts.push(`<h4>Other connectors</h4><ul>${d.alternatives.map((a) => `<li>${lmLink(a)} (${esc(a.license)}). ${lmFill(a.note || '', d)}</li>`).join('')}</ul>`);
   }
   if (d.sources && d.sources.length) {
     parts.push(`<h4>Where this comes from</h4><ul>${d.sources.map((s) => `<li>${/^https:\/\//.test(s.url) ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.url.replace(/^https:\/\//, '').replace(/\/$/, ''))}</a>` : `<code>${esc(s.url)}</code>`}: ${esc(s.note)}${s.confirmed ? '' : ' (a report, not confirmed)'}</li>`).join('')}</ul>`);

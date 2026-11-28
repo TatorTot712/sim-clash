@@ -32,7 +32,7 @@ const SPEC = {
   },
 };
 const IDS = Object.keys(SPEC);
-const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker'];   // where a ball may come to rest
+const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker', ...require('../lib/hard-surfaces').HARD_KINDS];   // where a ball may come to rest (hard: rock, a roof, a deck too)
 
 // One hole file -> its stage course, as tools/arcade-holes/courses.js builds it.
 function build(id) {
@@ -46,7 +46,8 @@ function build(id) {
   return { piece, stage, course, expect, report: L.validateCourse(course, { expect }) };
 }
 const BUILT = Object.fromEntries(IDS.map((id) => [id, build(id)]));
-const SURFACE = Object.fromEntries(IDS.map((id) => [id, courseLib.makeSurfaceLookup(BUILT[id].course)]));
+// (hard: the ground, without the set pieces that stand on it as solids)
+const SURFACE = Object.fromEntries(IDS.map((id) => [id, courseLib.makeSurfaceLookup(BUILT[id].course, { solids: false })]));
 
 // ---- swings: [ball speed mph, launch deg, spin rpm]
 const DRIVE = [150, 12, 2500], WOOD = [145, 11, 3500], IRON5 = [130, 16, 5000], IRON7 = [115, 19, 6500];
@@ -67,7 +68,7 @@ function hit(g, swing, { aim = 0, axis = 0 } = {}) {
   const r = g.handleShot(ball(swing, axis));
   assert.ok(r, 'the shot was played');
   assert.ok(LIES.includes(r.lie), `the ball lies on '${r.lie}'`);
-  assert.equal(g.surfaceAt(r.end.x, r.end.y), r.holed ? 'green' : r.lie, 'the lie is the surface under the ball');
+  assert.equal(g.surfaceAt(r.end.x, r.end.y, Number.isFinite(r.end.z) ? r.end.z + 0.05 : undefined), r.holed ? 'green' : r.lie, 'the lie is the surface under the ball');
   assert.ok(r.penalty === 0 || r.penalty === 1);
   if (r.penalty) assert.match(r.note, /Water|Out of bounds/);
   return r;
@@ -186,10 +187,10 @@ for (const id of IDS) {
       if (p.kind === 'bridge') continue;                       // a deck over whatever it spans
       const on = SURFACE[id](p.x, p.y);
       if (p.kind === 'target-ring') assert.equal(on, 'green');
-      else if (!['balloon', 'blimp'].includes(p.kind)) assert.ok(['rough', 'water', 'ob'].includes(on), `${p.id} stands on ${on}`);
+      else if (!['balloon', 'blimp'].includes(p.kind)) assert.ok(['rough', 'water', 'ob', 'rock'].includes(on), `${p.id} stands on ${on}`);   // (hard: rock is open ground)
     }
     assert.ok(course.trees.length >= 1, 'canopy trees switch the invented horizon trees off');
-    for (const [x, y] of course.trees) assert.ok(['rough', 'ob'].includes(SURFACE[id](x, y)), `tree at (${x}, ${y}) stands on open ground`);
+    for (const [x, y] of course.trees) assert.ok(['rough', 'ob', 'rock'].includes(SURFACE[id](x, y)), `tree at (${x}, ${y}) stands on open ground`);
   });
 
   test(`${id}: a spray of ordinary misses is never out of bounds`, () => {
@@ -349,6 +350,8 @@ test('Sakura Garden: ROCKET, off the Great Falls; and every route in the stronge
     const mods = rocketMods();
     if (!mods) { t.diagnostic('lib/arcade.js has no Rocket to test with: skipped the rocket route'); return; }
     // any boosted wedge flies the pond and the green, hits the falls and comes down to the green
+    // (hard: through the falling water: in the corridor the route uses the Great Falls are a
+    // curtain, not rock; the cliff either side of them is rock and throws a ball back)
     for (const swing of [WEDGE_SOFT, [85, 29, 9000], WEDGE, WEDGE_FIRM]) {
       const g = newGame(id);
       const r = rocketHit(g, mods, swing);
@@ -396,7 +399,8 @@ test('Temple Run: a gorge, two rivers each with a ford, the green on the temple\
   assert.equal(crossings.length, 2, 'two crossings on the direct line');
   assert.ok(yd(crossings[0].fromM) > 335, `the first river is ${yd(crossings[0].fromM).toFixed(0)} yd out: beyond a good drive, even from the ledge`);
   for (const c of crossings) assert.ok(yd(c.toM - c.fromM) >= 16 && yd(c.toM - c.fromM) <= 30, `a crossing ${yd(c.toM - c.fromM).toFixed(0)} yd wide`);
-  assert.deepEqual(line.filter((s) => s.kind !== 'rough' && s.kind !== 'tee').map((s) => s.kind), ['fairway', 'water', 'fairway', 'water', 'fairway', 'bunker', 'green']);
+  // (hard: the banks steep enough to be drawn as rock are rock: open ground, like the rough)
+  assert.deepEqual(line.filter((s) => s.kind !== 'rough' && s.kind !== 'tee' && s.kind !== 'rock').map((s) => s.kind), ['fairway', 'water', 'fairway', 'water', 'fairway', 'bunker', 'green']);
   // SAFE: each river has a ford, a dry gap of mown ground 30 m and more wide, and the ramp climbs to the terrace:
   // from the drive to the green without once crossing water
   const way = [[-2, 220], [-30, 286], [-55, 328], [-40, 356], [8, 366], [44, 374], [58, 401], [58, 424], [70, 436], [80, 446], [84, 470], [64, 494], [34, 486]];
@@ -484,7 +488,9 @@ test('Temple Run: RISKY in two, ROCKET in one', (t) => {
   hit(g2, DRIVE);
   const iron = hit(g2, IRON5);
   assert.equal(iron.penalty, 0);
-  assert.ok(['bunker', 'fairway', 'rough'].includes(iron.lie) && iron.distToPinYd < 45 && iron.end.y < 462, `a 5-iron is short of the terrace on ${iron.lie}`);
+  // (hard: the terrace's face is rock: a 5-iron into it comes back off it, further down the fairway)
+  const offWall = iron.sim.events.some((e) => e.hard && e.wall);
+  assert.ok(['bunker', 'fairway', 'rough'].includes(iron.lie) && (iron.distToPinYd < 45 || offWall) && iron.end.y < 462, `a 5-iron is short of the terrace on ${iron.lie}`);
   // far too little is in the second river: a stroke, dropped on the island
   const g3 = newGame(id);
   hit(g3, DRIVE);
@@ -558,7 +564,8 @@ test('Temple Run: a wide drive finds rough or sand, never a river or the jungle 
       hit(g2, DRIVE);
       const wood = hit(g2, WOOD);
       assert.equal(wood.penalty, 0, `the wood in ${top} mph from ${rel} degrees is dry (${wood.lie}, ${wood.distToPinYd} yd left)`);
-      assert.ok(wood.distToPinYd < 45);
+      // (hard: or, held up by the wind, it came back off the terrace's rock wall, still dry)
+      assert.ok(wood.distToPinYd < 45 || wood.sim.events.some((e) => e.hard), `the wood in ${top} mph from ${rel} degrees: ${wood.distToPinYd} yd left`);
     }
   } finally { calm(id); }
 });
@@ -593,7 +600,7 @@ test('Bullseye Bay: an island bullseye in a caldera, the tee on its rim, the who
   }
   // nothing between the tee and the target but the cliff and the water: no tree near the line, no prop on it but the rings
   const line = walk(id, hole.tee, pin).map((s) => s.kind);
-  assert.deepEqual(line.filter((k) => k !== 'rough'), ['tee', 'water', 'bunker', 'green'], line.join(' '));
+  assert.deepEqual(line.filter((k) => k !== 'rough' && k !== 'rock'), ['tee', 'water', 'bunker', 'green'], line.join(' '));   // (hard: the cliff is rock)
   for (const [x, y] of course.trees) assert.ok(L.distToSegment(x, y, hole.tee[0], hole.tee[1], pin[0], pin[1]) > 40, 'trees stand well clear');
   for (const p of course.props) {
     if (L.FLAT_PROP_KINDS.includes(p.kind) || L.FLOATING_PROP_KINDS.includes(p.kind)) continue;
@@ -633,7 +640,8 @@ test('Bullseye Bay: an island bullseye in a caldera, the tee on its rim, the who
   assert.ok(course.props.length >= 150 && course.props.length <= 300, `${course.props.length} props`);
   assert.ok(count('hut', inCove) >= 6 && count('tiki', inCove) >= 6 && count('crowd', inCove) >= 3 && count('palm', inCove) >= 8, 'the beach village');
   assert.ok(count('crowd', (p) => p.x > 100) >= 4 && count('flag-banner', (p) => p.x > 100) >= 5, 'the terrace in the east wall');
-  assert.ok(count('boat') >= 15 && count('boat', (p) => g.surfaceAt(p.x, p.y) !== 'water') === 0, 'a fleet, afloat');
+  // (hard: the water under each boat, a solid itself; one is moored against the rocks, rock now)
+  assert.ok(count('boat') >= 15 && count('boat', (p) => !['water', 'rock'].includes(SURFACE[id](p.x, p.y))) === 0, 'a fleet, afloat');
   assert.ok(count('boat', (p) => Math.hypot(p.x - pin[0], p.y - pin[1]) < 80) >= 10, 'moored round the island');
   assert.ok(count('waterfall') >= 3 && count('lighthouse') === 1 && count('shipwreck') === 1 && count('palm') >= 40 && count('bird-flock') >= 3 && count('balloon') >= 3);
 });

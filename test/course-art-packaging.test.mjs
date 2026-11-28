@@ -154,3 +154,32 @@ test('default preparation regenerates the ignored runtime stage without a Git-vi
     { status: 'valid', packCount: 1 },
   );
 });
+
+test('v6 the game package: no developer page (the golfer lab included, by rule), no prop model nothing loads, and every prop model on disk is either listed or left out on purpose', async () => {
+  const cfg = require('../build/electron-builder.cjs');
+  assert.ok(cfg.files.includes('!public/arcade/**/*.html'), 'every page under public/arcade is a developer page');
+  for (const gone of ['!public/arcade/demo.html', '!public/arcade/*-demo.html', '!public/_hudmock.html', '!public/_bg.jpg']) assert.ok(!cfg.files.includes(gone), `no longer named one by one: ${gone}`);
+  const pages = fs.readdirSync(path.join(REPO, 'public', 'arcade')).filter((f) => f.endsWith('.html'));
+  assert.ok(pages.includes('golfer-lab.html') && pages.includes('demo.html'), 'the rule covers the pages there are');
+  // the package check holds the same rule
+  const verify = fs.readFileSync(path.join(REPO, 'tools', 'release', 'verify-package.cjs'), 'utf8');
+  assert.match(verify, /f\.path !== 'public\/index\.html'\) bad\(`a developer page in the archive/);
+  // the two models nothing loads are left out (the palm is drawn from palm-a/b/c, the windmill is procedural)
+  for (const f of ['palm.glb', 'windmill.glb']) {
+    assert.ok(cfg.files.includes(`!public/arcade/props/${f}`), f);
+    assert.ok(verify.includes(`'public/arcade/props/${f}'`), `verify-package knows ${f} is left out`);
+  }
+  const { PROP_PROCEDURAL_KINDS } = await import('../public/render/props.js');
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'public', 'arcade', 'props', 'manifest.json'), 'utf8')).kinds;
+  assert.ok(PROP_PROCEDURAL_KINDS.includes('windmill') && !manifest.windmill, 'the windmill is built, never fetched');
+  assert.deepEqual(manifest.palm.variants, ['palm-a.glb', 'palm-b.glb', 'palm-c.glb']);
+  // rock-arch and volcano are not in the manifest: they are drawn by their kind's own file
+  // (props.js PROP_GLB_KINDS) and shipped; they are raw unit-sized models (3.6 and 4.0 MB,
+  // centred on their middle) that the manifest's contract (test/arcade-art.test.mjs: base at
+  // y = 0, height in metres, under 1.5 MB) would refuse until they are re-fitted
+  const listed = new Set(Object.values(manifest).flatMap((m) => [m.file, ...(m.variants || [])]));
+  const unlisted = fs.readdirSync(path.join(REPO, 'public', 'arcade', 'props')).filter((f) => f.endsWith('.glb') && !listed.has(f));
+  assert.deepEqual(unlisted.sort(), ['palm.glb', 'rock-arch.glb', 'volcano.glb', 'windmill.glb'], 'every other model on disk is in the manifest');
+  const { PROP_GLB_KINDS } = await import('../public/render/props.js');
+  for (const k of ['rock-arch', 'volcano']) assert.ok(PROP_GLB_KINDS.includes(k), `${k}: loaded by its kind`);
+});

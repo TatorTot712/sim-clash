@@ -247,8 +247,8 @@ module.exports = {
     par: 3,
     name: 'Ice Pick',
     line: [TEE, PIN],
-    note: 'One hundred and five yards and forty metres straight down to a green on a frozen tarn. It plays 25 yards short: a soft wedge. Short and long are snow; the ice either side is a miss.',
-    greenNote: 'Round, 40 metres across and almost level, tilted a touch towards the tee. Rings every four metres from the flag.',
+    note: '105 yards and 131 feet straight down to a green on a frozen tarn. It plays 25 yards short: a soft wedge. Short and long are snow; the ice either side is a miss.',
+    greenNote: 'Round, 44 yards across and almost level, tilted a touch towards the tee. Rings every 13 feet from the flag.',
   },
   surfaces: [
     { kind: 'tee', poly: tee },
@@ -287,7 +287,7 @@ module.exports = {
     baseM: 2300,
     wind: { min: 5, max: 14 },                   // up on the mountain: a read, not a lottery
     timeOfDay: 'golden',
-    blurb: 'Sudden death off the summit: 40 metres straight down onto a bullseye on the ice.',
+    blurb: 'Sudden death off the summit: 131 feet straight down onto a bullseye on the ice.',
     difficulty: 1,
   },
   // for the tests: the shape of the cirque

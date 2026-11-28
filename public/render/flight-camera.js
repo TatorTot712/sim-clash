@@ -401,6 +401,9 @@ export const BALL_CAM = Object.freeze({
   rollClearM: 1.0,       // (and may come this near the ground itself)
   widen: 0.14,           // speed is felt: the lens opens by up to this much...
   widenMps: Object.freeze([35, 80]),   // ...between these ball speeds on screen
+  highM: Object.freeze([6, 14]),   // v6:walls after its first touch a ball this high above the ground is still in the air (off a wall)...
+  highBackM: 9,          // ...and is watched from this much further back...
+  highUpM: 3,            // ...and this far above the ball, not from the ground under it
   bankGain: 0.6,         // it banks into a curving flight: this much of the turn's own lean,
   bankMaxDeg: 7,         // never more than this
   ballScale: 2.4,        // the ball is drawn this much bigger high in the air (easy to follow)...
@@ -595,8 +598,15 @@ function ballCamera(points, plan, { pin = null, cup = null, holed = false } = {}
     const down = isPutt ? 1 : smoother(ft - C.anticipateS, ft - 0.05, t);
     const at = !isPutt && t < ft ? land : b;
     const calm = (1 - smoother(0.5, 3.0, end - t)) * (isPutt ? 1 : smoother(ft + 0.3, ft + 1.2, t));
-    const Bg = lerp(C.landBackM, C.rollBackM, calm), Ug = lerp(C.landUpM, C.rollUpM, calm);
+    // v6:walls a ball still high above the ground after its first touch has flown into a wall and
+    // is coming down off it. The vantage on the ground under it looked straight up the face (the
+    // wall's top edge a diagonal across the frame, sky and blur): it stays in the air instead,
+    // a little above the ball and further back on the side the ball came from, and comes down
+    // with it. Nothing changes for a ball within C.highM[0] of the ground (every ordinary bounce).
+    const high = !isPutt && t >= ft ? smooth(C.highM[0], C.highM[1], hag) : 0;
+    const Bg = lerp(C.landBackM, C.rollBackM, calm) + C.highBackM * high, Ug = lerp(C.landUpM, C.rollUpM, calm);
     const ground = { x: at.x - fx * Bg, y: at.y - fy * Bg, z: groundAt(at.x, at.y) + Ug };
+    if (high > 0) ground.z = lerp(ground.z, Math.max(groundAt(ground.x, ground.y) + Ug, b.z + C.highUpM), high);
     // ...but never ahead of a ball still on its way there (one falling steeply is a long time
     // getting to its landing spot): the vantage keeps this far behind the ball until the ball passes it
     const gap = (b.x - ground.x) * fx + (b.y - ground.y) * fy;
@@ -605,7 +615,7 @@ function ballCamera(points, plan, { pin = null, cup = null, holed = false } = {}
     const lead = 1 - down, onTurf = isPutt ? 1 : smoother(ft, ft + 0.2, t);
     let a = {
       x: b.x + fx * C.aheadM * lead, y: b.y + fy * C.aheadM * lead,
-      z: lerp(b.z + zOff * lead, Gz[i] + C.lookUpM, onTurf),
+      z: lerp(b.z + zOff * lead, lerp(Gz[i] + C.lookUpM, b.z, high), onTurf),   // (v6:walls high off a wall: it looks at the ball, not at the ground far under it)
     };
     let z = 1, cl = lerp(CAM_CLEARANCE_M, C.rollClearM, calm * down);
     if (pc) {

@@ -61,10 +61,13 @@ html.rp-on #toast, html.rp-on #replay-banner, html.rp-on .dist-markers, html.rp-
 @keyframes rp-fade { to { opacity: 1; } }
 
 /* ------------------------------------------------------------------ the offer (solo play): a chip, key P */
-.rp-chip { position: fixed; left: 50%; bottom: calc(min(1vw, 1.7778vh) * 15); transform: translateX(-50%); z-index: 55; --u: min(1vw, 1.7778vh);
-  display: inline-flex; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .9) calc(var(--u) * 1.8) calc(var(--u) * .75);
-  border: 0; border-left: calc(var(--u) * .5) solid #ff2d2d; background: rgba(5, 7, 11, .9); color: #fffdf5; cursor: pointer;
-  font-family: var(--sc-font, "Bahnschrift", "Impact", sans-serif); font-stretch: 75%; font-weight: 700; font-size: calc(var(--u) * 2.2); letter-spacing: .12em; text-transform: uppercase;
+/* v7:clean its own lane: bottom right, just above the bottom row (where TEST SWING sits), clear of
+   the ball dock in the middle and of the drop prompt on the left. (In the HUD's design px that is
+   16 from the right, 92 from the bottom: one design px is about .0595u.) */
+.rp-chip { position: fixed; right: calc(min(1vw, 1.7778vh) * .95); bottom: calc(min(1vw, 1.7778vh) * 5.48); z-index: 55; --u: min(1vw, 1.7778vh);
+  display: inline-flex; align-items: center; gap: calc(var(--u) * .8); padding: calc(var(--u) * .8) calc(var(--u) * 1.3) calc(var(--u) * .65);
+  border: 0; border-left: calc(var(--u) * .3) solid #ff2d2d; background: rgba(5, 7, 11, .9); color: #fffdf5; cursor: pointer;
+  font-family: var(--sc-font, "Bahnschrift", "Impact", sans-serif); font-stretch: 75%; font-weight: 700; font-size: calc(var(--u) * 1.45); letter-spacing: .12em; text-transform: uppercase;
   box-shadow: 0 calc(var(--u) * .5) 0 rgba(0, 0, 0, .5); animation: rp-chip-in .3s ease-out both; }
 .rp-chip.rp-hidden { display: none; }
 .rp-chip:hover { background: #fffdf5; color: #07090d; }
@@ -72,7 +75,9 @@ html.rp-on #toast, html.rp-on #replay-banner, html.rp-on .dist-markers, html.rp-
 .rp-chip:hover kbd { background: #07090d; color: #fffdf5; }
 .rp-chip span { font-size: .7em; letter-spacing: .16em; color: rgba(255, 253, 245, .7); }
 .rp-chip:hover span { color: rgba(7, 9, 13, .7); }
-@keyframes rp-chip-in { from { opacity: 0; transform: translate(-50%, calc(var(--u) * 1.5)); } }
+@keyframes rp-chip-in { from { opacity: 0; transform: translateY(calc(var(--u) * 1.5)); } }
+/* not while a ball flies (the next shot takes it away anyway) */
+body.flying .rp-chip { display: none; }
 html.sc-menu .rp-chip, html.rp-on .rp-chip { display: none; }
 
 /* ------------------------------------------------------------------ SHOT OF THE MATCH on the winner screen */

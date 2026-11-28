@@ -1001,7 +1001,7 @@ test('ArcadeAudio.say: speaks through the voice bus, one line at a time, ducking
   assert.equal(a.state, 'running');
   assert.deepEqual(a.voiceLines.sort(), ['gone', 'm-knockout', 'm-player-1', 'm-wins-the-match', 'nice-shot']);
   assert.ok(page.requests.some((r) => r.url === '/arcade/voice/announcer/nice-shot-1.mp3'), 'the likely lines are fetched up front');
-  assert.equal(a._crowdLevel, 0, 'no bed');
+  assert.equal(a._crowdLevel, undefined, 'no bed (v6: none in the code at all)');
 
   const voiceSources = () => page.made.sources.filter((s) => s.buffer && /-\d$|^name-/.test(s.buffer.name || '') && s.started);
   assert.equal(a.say(['m-player-1', 'm-wins-the-match']), true);
@@ -1626,4 +1626,99 @@ test('levelNameClip: skips the silence round a name and matches its level to the
   assert.ok(0.05 * clip.gain <= 0.8, 'never past the peak ceiling');
   const silent = levelNameClip({ sampleRate: sr, duration: 1, getChannelData: () => new Float32Array(sr) });
   assert.deepEqual([silent.offset, silent.duration, silent.gain], [0, 1, 1]);
+});
+
+test('v6 dropClips: a rival\'s waiting and playing lines go when the player leaves the match; the announcer carries on', async () => {
+  const q = await queueMod();
+  let now = 0;
+  const timers = [];
+  const log = [];
+  let playing = null;
+  const queue = new q.VoiceQueue({
+    now: () => now,
+    setTimer: (fn, ms) => { const t = { fn, at: now + ms }; timers.push(t); return t; },
+    clearTimer: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
+    load: async (item) => ({ key: item.kind === 'clip' ? `rival:${item.url.split('/').pop()}` : item.id }),
+    play: (clip, done) => { playing = { key: clip.key, done }; log.push(`play ${clip.key}`); return () => { log.push(`cut ${clip.key}`); playing = null; }; },
+  });
+  const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+  const finish = async () => { const p = playing; playing = null; log.push(`end ${p.key}`); p.done(); await settle(); for (const t of timers.splice(0)) { now = Math.max(now, t.at); t.fn(); } await settle(); };
+  const RIVAL = { priority: 0, gapMs: 0, maxWaitMs: 6000, hold: true };   // what ArcadeAudio.sayClip passes
+
+  // waiting behind the announcer: dropped, and the announcer's own next line still plays
+  queue.say('m-for-the-win', { priority: 1 });
+  await settle();
+  queue.say({ clip: '/arcade/rivals/sly/voice/sly.duff.1.mp3' }, RIVAL);
+  queue.say('m-youre-up', { priority: 1 });
+  assert.equal(queue.dropClips(), 1);
+  await finish();
+  assert.equal(playing && playing.key, 'm-youre-up', 'the announcer carries on');
+  await finish();
+  assert.ok(!log.some((l) => l.includes('rival:')), 'the rival never speaks');
+
+  // playing: cut, and the announcer's line that was waiting behind it speaks at once
+  queue.say({ clip: '/arcade/rivals/sly/voice/sly.good.0.mp3' }, RIVAL);
+  await settle();
+  assert.equal(playing.key, 'rival:sly.good.0.mp3');
+  queue.say('m-knockout', { priority: 1 });
+  await settle();
+  assert.equal(queue.dropClips(), 1);
+  await settle();
+  assert.ok(log.includes('cut rival:sly.good.0.mp3'));
+  assert.equal(playing && playing.key, 'm-knockout');
+  // the announcer speaking: nothing of it is touched
+  assert.equal(queue.dropClips(), 0);
+  assert.equal(playing.key, 'm-knockout');
+  assert.ok(!log.includes('cut m-knockout'));
+  await finish();
+  assert.equal(queue.busy, false);
+  assert.equal(queue.dropClips(), 0, 'nothing to drop: nothing happens');
+});
+
+test('v6 the rival is silenced when play goes: ArcadeAudio.stopClips, called by the rival screen when the match ends, is left or a lobby opens', async () => {
+  const { ArcadeAudio } = await audioMod();
+  assert.equal(typeof ArcadeAudio.prototype.stopClips, 'function');
+  const calls = [];
+  const fake = { _queue: { dropClips: () => { calls.push('drop'); return 2; } } };
+  assert.equal(ArcadeAudio.prototype.stopClips.call(fake), 2);
+  assert.equal(ArcadeAudio.prototype.stopClips.call({ _queue: { dropClips: () => { throw new Error('x'); } } }), 0, 'never throws');
+  // the rival screen: on the way out of play, and when a lobby opens
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'rival.js'), 'utf8');
+  const onMatch = src.slice(src.indexOf('  onMatch(state) {'), src.indexOf('  _turnBannerGone('));
+  assert.match(onMatch, /const inPlay = Boolean\(m && m\.vsRival && m\.phase !== 'done'\);/);
+  assert.match(onMatch, /if \(this\._rvInPlay && !inPlay\) this\.audio\?\.stopClips\?\.\(\);/);
+  for (const opener of ['async openPartyLobby() {', 'async openRivalLobby() {']) {
+    const body = src.slice(src.indexOf(opener), src.indexOf(opener) + 200);
+    assert.match(body, /this\.audio\?\.stopClips\?\.\(\)/, opener);
+  }
+});
+
+test('v6 no looping audio anywhere: every cue, the crowd at full, a moment, on a fake Web Audio, and no looping source is left running', async (t) => {
+  const page = fakePage(PACK_FILES);
+  t.after(page.restore);
+  const { ArcadeAudio, CUE_NAMES } = await audioMod();
+  const a = new ArcadeAudio({ ambience: true });   // the old switch is ignored: there is no bed to turn on
+  assert.equal(a.unlock(), true);
+  await tick();
+  a.crowd(1, 0.1);
+  for (const name of CUE_NAMES) { page.made.sources.length && (globalThis.window.AudioContext.last.currentTime += 0.5); a.cue(name, { intensity: 0.9 }); }
+  a.moment({ impact: 'cup-drop', crowd: 'crowd-roar', sting: 'jackpot', say: 'nice-shot' });
+  a.crowd(0.8);
+  await tick();
+  await new Promise((r) => setTimeout(r, 30));
+  // a source may loop a noise buffer for a one-shot (the noise helper), but only with its stop already set
+  const loops = page.made.sources.filter((s) => s.loop);
+  for (const s of loops) assert.ok(s.started && Number.isFinite(s.stopped), 'a looping source that is never stopped would be a continuous sound');
+  assert.equal(page.made.sources.filter((s) => s.loop && !Number.isFinite(s.stopped)).length, 0);
+  // an oscillator only for the length of a cue: none started without a stop either
+  assert.equal(a._crowd, undefined, 'no crowd graph is ever built');
+  a.dispose();
+  // and the source has one `loop = true` left, in the one-shot noise helper (_noise), nowhere else
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'arcade', 'audio.js'), 'utf8');
+  const at = [...src.matchAll(/\.loop\s*=\s*true/g)].map((m) => m.index);
+  assert.equal(at.length, 1, 'one looping assignment');
+  const noise = src.indexOf('  _noise(v, o) {');
+  const end = noise + src.slice(noise).search(/\r?\n {2}\}\r?\n/);
+  assert.ok(noise > 0 && at[0] > noise && at[0] < end, 'inside _noise');
+  assert.ok(!/_ensureCrowd|_scheduleWhoop|_whoopTimer/.test(src), 'the crowd bed and its whoop timer are gone');
 });

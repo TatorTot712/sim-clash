@@ -30,6 +30,8 @@ const BOUNDARY_BUFFER_M = 15;
 // Synthetic identities. The loader only accepts OpenStreetMap ids (lib/course-identity.js),
 // so arcade courses use node ids far above anything OSM has issued (~1.3e10 today).
 const ARCADE_OSM_ID_BASE = 9_900_000_000_000;
+// (hard: a stage's rock is not painted: lib/course.js makeSurfaceLookup finds it where the page
+// draws it, on its cliffs and its sea rocks, and its set pieces are solids: lib/hard-surfaces.js)
 const SURFACE_KINDS = Object.freeze(['green', 'fairway', 'tee', 'rough', 'bunker', 'water']);
 // lib/course.js PRIORITY: where surfaces overlap, the first kind listed here is the one played.
 const PLAY_PRIORITY = Object.freeze(['water', 'bunker', 'green', 'tee', 'fairway']);
@@ -1116,10 +1118,12 @@ function validateCourse(course, { expect = null, maxGreenSlope = 0.03, maxFairwa
 
   // ---- the loader's own view of the course
   const quiet = console.warn;
-  let surfaceAt, boundaryIssue;
+  let surfaceAt, groundAt, boundaryIssue;
   try {
     console.warn = () => {};
     surfaceAt = courseLib.makeSurfaceLookup(course);
+    // hard: the ground without the set pieces standing on it, for where a prop or a gadget may stand
+    groundAt = courseLib.makeSurfaceLookup(course, { solids: false });
     boundaryIssue = courseLib.boundaryProblem(course);
   } finally { console.warn = quiet; }
   if (boundaryIssue) bad(`boundary would be ignored for out of bounds: ${boundaryIssue}`);
@@ -1212,7 +1216,7 @@ function validateCourse(course, { expect = null, maxGreenSlope = 0.03, maxFairwa
       }
     }
     if (FLOATING_PROP_KINDS.includes(p.kind) || FLAT_PROP_KINDS.includes(p.kind)) continue;
-    const on = surfaceAt(...propFoot(p));   // v3:stadium (a stand is judged by the ground under it, not at its front edge)
+    const on = groundAt(...propFoot(p));   // v3:stadium (a stand is judged by the ground under it, not at its front edge)
     if (on === 'green' || on === 'tee') bad(`prop ${p.id} stands on a ${on}`);
     if (SPAN_PROP_KINDS.includes(p.kind)) continue;
     if (WIDE_PROP_KINDS.includes(p.kind)) {
@@ -1220,8 +1224,9 @@ function validateCourse(course, { expect = null, maxGreenSlope = 0.03, maxFairwa
       const [a, b] = widePropSpan(p);
       const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
       const under = new Set();
-      for (let k = 0; k <= n; k++) under.add(surfaceAt(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)));
-      const wrong = [...under].filter((kind) => kind !== 'rough' && kind !== 'ob');
+      for (let k = 0; k <= n; k++) under.add(groundAt(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)));
+      // (hard: rock by steepness is open ground a crowd may stand at the foot of)
+      const wrong = [...under].filter((kind) => kind !== 'rough' && kind !== 'ob' && kind !== 'rock');
       if (wrong.length) bad(`prop ${p.id} (a crowd ${round2(WIDE_PROP_ASPECT * p.heightM)} m wide) reaches onto ${wrong.join(' and ')}`);
       for (const h of course.holes) {
         if (segmentsDistance(a, b, h.tee, h.pin) < 8) bad(`prop ${p.id} stands in hole ${h.ref}'s line from the tee to the pin`);
@@ -1236,7 +1241,7 @@ function validateCourse(course, { expect = null, maxGreenSlope = 0.03, maxFairwa
       if (distToSegment(p.x, p.y, h.tee[0], h.tee[1], h.pin[0], h.pin[1]) < reach) bad(`prop ${p.id} stands in hole ${h.ref}'s line from the tee to the pin`);
     }
   }
-  gadgetTools.validateGadgets(course, { surfaceAt, terrain, inGrid, bad, warnings });   // v3:gadgets
+  gadgetTools.validateGadgets(course, { surfaceAt: groundAt, terrain, inGrid, bad, warnings });   // v3:gadgets (hard: on the ground, not on a set piece)
   lifeTools.validateLife(course, { inGrid, bad });   // v3:living
   for (const probe of (expect && expect.probes) || []) {
     const got = surfaceAt(probe.at[0], probe.at[1]);

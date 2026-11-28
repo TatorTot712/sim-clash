@@ -294,8 +294,28 @@ Launch monitors read putts poorly, so the game helps, and how much is a setting:
 The game solves the putt that goes in, so a putt needs pace more than line: you do not
 have to aim for the break. A putt outside the window is a miss that finishes close, and a
 putt struck at three times the right pace never drops. **TAP-INS GIVEN** (off, 3, 5 or
-8 ft; 8 by default) picks up a ball that close. On ASSISTED a must-make putt can be
+8 ft; 3 by default, 8 until v6) picks up a ball that close. On ASSISTED a must-make putt can be
 missed: an average putter holes about 4 in 10 from 30 feet.
+
+## The play screen
+
+On your turn the screen keeps the course and the ball, and a few things in fixed places:
+
+- **Top left:** the stage (solo), the wind (in a match the header shows it) and VIEW FROM
+  ABOVE as an arrow button (key **V**); it spells itself out when the target is hidden.
+- **Top right:** the launch monitor's light (green: connected; a word when it is not) and
+  the aim map: where this club lands, the aim and the aim mark's distance, carry and where
+  it ends up.
+- **Bottom row:** the club (click it for the bag), the shot strip (to the pin, what it
+  plays like, the lie), the aim (left, right, AUTO) and, with no monitor, TEST SWING.
+- **Just above it:** the drop prompt on the left, the ball dock in the middle (the armed
+  ball and what it does on top; the tricks only while one can be played), the replay chip
+  on the right. Messages land under the header, the callouts under them.
+
+**D** brings every detail back: the full planner (side view, landing band, TIGHT /
+GENEROUS), the full shot card (front and back, why it plays that way, the aim mark,
+the gadgets on your line, the elevation), the aim slider and the last shot's numbers.
+While the ball flies only the header, the ball, its trail and the shot's own labels stay.
 
 ## Drop on the line (key R)
 
@@ -330,17 +350,17 @@ again for the next.
 
 | Ball | |
 | --- | --- |
-| Rocket | Strap a booster to it. A normal drive flies 500 yards. |
+| Rocket | Strap a booster to it. Twice your drive, more on a gentle swing. |
 | Sticky | Lands and stops dead. |
-| Magnet | The cup is three yards wide. Get it close and it drops. |
+| Magnet | A giant cup. Roll it close and it drops. |
 | Windcutter | Never feels the wind. |
 | Laser | Dead straight: most of your slice, gone. |
-| Moonball | Into orbit, down like a feather. |
+| Moonball | Sky high and down steep. About as far as a plain ball. |
 | Bouncy | Hits the ground and keeps on going. |
-| Fireball | Hot and low, lands running: a hundred yards of roll. |
+| Fireball | Leaves hot, flies a third farther and lands running. |
 | Ghost | Flies straight through trees. |
 | Skipper | Skips across water like a flat stone. |
-| Yo-Yo | Lands, bites, rips back twenty yards. |
+| Yo-Yo | Lands, bites, and rolls straight back. Fly it past the pin. |
 | Homing | Bends back to your line in the air. |
 | Titan | A quarter more speed and no curve at all. |
 | Feather | Floats for ever, lands soft, stays. |
@@ -374,7 +394,7 @@ In solo they are stages 10 to 12 of the full tour: the dock says FREE ROCKET BAL
 | V | view from above (tap: up or back down; hold: peek) |
 | R | drop on the line (twice when it costs a stroke; once for a free drop) |
 | T | test swing: the list of swings; 1 to 6 pick one while it is open |
-| D | show or hide the shot data panels (the last shot's numbers, the club card) |
+| D | show or hide the shot data panels (the last shot's numbers, the club card, the full shot card and the full shot planner) |
 | F | fly over the hole |
 | Esc | the match menu, or the pause menu in solo and practice; in the menus, one step back |
 | M | the match menu (in a match, a party, Bullseye, a duel); take the last shot back (free play) |

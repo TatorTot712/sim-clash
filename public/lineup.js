@@ -7,8 +7,11 @@
 import { aimWords, hazardsInPlay, yardageMarks } from './yardages.mjs';
 import { isNearGreen } from './map-frame.mjs';
 import { shotPlan } from './shot-plan.mjs';
+import { aimReadout, followAuto, stepMark } from './aim-readout.mjs';   // v5:clarity the aim mark, its readout, AUTO's follow guard
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   // v5:clarity
 const YD = 0.9144, FT = 0.3048;
 
 export const CLUBS = [
@@ -77,7 +80,8 @@ export function withSpread(pred, spread, ball) {
   }
   return { ...pred, dispersion: { ...pred.dispersion, land, rest }, band, spread };
 }
-const yds = (v) => num(v, 'yd');
+const yds = (v) => num(U.yd(v), U.ydWord());   // v5:units
+const fts = (v) => (Number.isFinite(v) ? `${U.feetN(v)}<small>${U.ftWord()}</small>` : '–');   // a short distance kept in feet
 
 export class Lineup {
   constructor({ scene, flightView, aimMap, conditions, onClubChange = null }) {
@@ -102,14 +106,26 @@ export class Lineup {
     this.details = readDetails();
     this.aimMap.setDetails(this.details);
     this.scene.setYardageDetails?.(this.details);
+    // v7:clean the game shows the small map (the landing and the aim mark, a size up) until D,
+    // SHOT DATA, shows every panel in full (html.sc-data, arcade/shell.js); the simulator keeps its map
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    if (root) {
+      const compact = () => root.dataset.product === 'simclash' && !root.classList.contains('sc-data');
+      this.aimMap.setCompact?.(compact());
+      if (typeof MutationObserver === 'function') new MutationObserver(() => this.aimMap.setCompact?.(compact())).observe(root, { attributes: true, attributeFilter: ['class', 'data-product'] });
+    }
     this._pickPending = false;   // a new lie still waiting for its auto club pick
     // A full shot starts aimed where AUTO aims (the green when this club gets there,
     // else the fairway it lands on), not down the line to the pin, which on a dogleg or
     // along a shore can run out over trees or the sea; it follows the club in hand
     // until the aim is moved by hand at this lie.
     this._autoAimLie = false;
+    this.mark = null;      // v5:clarity the aim mark: metres out on the aim line, or null (aim-readout.mjs)
+    this._follow = null;   // v5:clarity how often AUTO was followed at this lie with this club
     this._buildDock();
     this._bindSpread();
+    // v5:units switched: the dock, the aim, the prediction, the shot card and the map are written again
+    U.onUnits(() => { try { this._renderDock(); this.showAim(); if (this.pred) this.render(this.pred); this._renderShotCard(); this.aimMap.draw(); } catch (_) { /* the next state draws them */ } });
   }
 
   _bindSpread() {
@@ -161,14 +177,14 @@ export class Lineup {
       b.setAttribute('aria-checked', on ? 'true' : 'false');
       b.classList.toggle('rec', k === rec && !this.state?.holed);
       const c = this.carries?.clubs?.find((x) => x.club === k);
-      b.querySelector('span').textContent = k === 'PT' ? '' : c && Number.isFinite(c.carryYd) ? Math.round(c.carryYd) : '';
-      b.title = c ? `${byKey[k].name}: carry ${Math.round(c.carryYd)}, total ${Math.round(c.totalYd)} yd today (${c.source === 'player' ? 'your numbers' : c.source === 'scaled' ? 'scaled from your other clubs' : 'typical numbers'})` : byKey[k].name;
+      b.querySelector('span').textContent = k === 'PT' ? '' : c && Number.isFinite(c.carryYd) ? Math.round(U.yd(c.carryYd)) : '';
+      b.title = c ? `${byKey[k].name}: carry ${Math.round(U.yd(c.carryYd))}, total ${Math.round(U.yd(c.totalYd))} ${U.ydWord()} today (${c.source === 'player' ? 'your numbers' : c.source === 'scaled' ? 'scaled from your other clubs' : 'typical numbers'})` : byKey[k].name;
     }
     $('lie-club').textContent = this.clubInfo.name;
     // the club in hand, and its carry today
     const cur = this.carries?.clubs?.find((x) => x.club === this.club);
     $('cc-club').textContent = this.clubInfo.label;
-    $('cc-carry').innerHTML = this.club !== 'PT' && cur && Number.isFinite(cur.carryYd) ? `${Math.round(cur.carryYd)}<small>yd</small>` : '';
+    $('cc-carry').innerHTML = this.club !== 'PT' && cur && Number.isFinite(cur.carryYd) ? `${Math.round(U.yd(cur.carryYd))}<small>${U.ydWord()}</small>` : '';
     $('club-current').title = `${this.clubInfo.name}: click for the other clubs`;
   }
 
@@ -210,6 +226,7 @@ export class Lineup {
     this.condKey = cond;
     if (!this._dragging) this.aim = s.aimOffset || 0;
     if (newLie) { this.autoSpot = null; this.aimMap.setAuto(null); this._autoAimLie = !s.practice; this.planLayup = null; }
+    if (newLie) { this.mark = null; this.aimMap.setMark(null); }   // v5:clarity the aim mark is this lie's
     this.aimMap.setDrop(s.canDrop && s.drop ? s.drop : null);   // v2:playability the rescue drop's ghost marker
     this.aimMap.setHole({
       ball: s.ball, pin: s.pin, baseAimDeg: base, aimOffset: this.aim,
@@ -310,9 +327,10 @@ export class Lineup {
     if (+$('aim-slider').max !== lim) { $('aim-slider').min = -lim; $('aim-slider').max = lim; }
     this.aimMap.aimLimit = lim;
     $('aim-slider').value = offset;
-    $('aim-val').innerHTML = a.yd ? `${a.yd}<small>yd ${a.side}</small>` : '<small class="aim-on">ON PIN</small>';
-    $('aim-val').title = `${Math.abs(offset).toFixed(1)}° ${offset > 0 ? 'right' : offset < 0 ? 'left' : 'straight'}${a.yd ? `: ${a.text} of the pin at ${Math.round(dist)} yd` : ''}`;
+    $('aim-val').innerHTML = a.yd ? `${U.yd(a.yd)}<small>${U.ydWord()} ${a.side}</small>` : '<small class="aim-on">ON PIN</small>';
+    $('aim-val').title = `${Math.abs(offset).toFixed(1)}° ${offset > 0 ? 'right' : offset < 0 ? 'left' : 'straight'}${a.yd ? `: ${a.text} of the pin at ${U.yards(dist)}` : ''}`;
     $('aim-val').closest('.aim-read')?.classList.toggle('off', !!a.yd);
+    this._renderAimReadout();   // v5:clarity
   }
 
   // AUTO: aim for the safe spot (lib/safe-spot.js), wind and shape allowed for. Returns
@@ -320,6 +338,7 @@ export class Lineup {
   autoAim() {
     const a = this.pred?.aimAssist;
     if (!a || !Number.isFinite(a.offsetDeg)) return null;
+    this.setMark(null);   // v5:clarity AUTO's own spot is the target now
     this.setAim(a.offsetDeg, { auto: this.pred.isPutt ? null : a.spot || null });
     if (this.pred.isPutt) return 'the cup, on the read';
     return SPOT_WORDS[a.spot?.kind] || 'the line to the pin';
@@ -362,12 +381,12 @@ export class Lineup {
     $('pl-source').textContent = !pred ? 'Prediction unavailable'
       : isPutt ? this._puttRead(pred)
       // inside the shortest full shot: the swing that finishes at the pin, by ball speed
-      : partial ? `${Math.round(pred.launch.speedMph)} mph ball speed to the pin · full carries ${Math.round(partial.fullCarryYd)}`
+      : partial ? `${U.speed(pred.launch.speedMph)} ball speed to the pin · full carries ${Math.round(U.yd(partial.fullCarryYd))}`
       : src === 'player' ? `Your ${c.name.toLowerCase()}: last ${pred.n} shot${pred.n === 1 ? '' : 's'}`
       : src === 'scaled' ? `Typical ${c.name.toLowerCase()}, scaled to your speed`
       : `Typical ${c.name.toLowerCase()}: hit a few to learn yours`;
     $('pl-carry').innerHTML = pred && !isPutt ? yds(pred.carryYd) : '–';
-    $('pl-total').innerHTML = pred ? (isPutt ? num(pred.totalYd * 3, 'ft') : yds(pred.totalYd)) : '–';
+    $('pl-total').innerHTML = pred ? (isPutt ? fts(pred.totalYd * 3) : yds(pred.totalYd)) : '–';
     const ends = pred?.restSurface || pred?.landSurface;
     const water = pred?.events?.some((e) => e.type === 'water');
     const tree = pred?.events?.find((e) => e.type === 'tree');
@@ -377,7 +396,7 @@ export class Lineup {
     this._renderShotCard();
     const drawn = withSpread(pred, this.spread, this.state?.ball);
     const b = drawn?.band;
-    $('pl-band').textContent = b ? `${Math.round(b.minYd)}–${Math.round(b.maxYd)} yd` : '–';
+    $('pl-band').textContent = b ? `${Math.round(U.yd(b.minYd))}–${Math.round(U.yd(b.maxYd))} ${U.ydWord()}` : '–';
     this.aimMap.setPrediction(drawn);
     this._renderPlan();
     this.flightView.showPrediction(pred);
@@ -427,8 +446,68 @@ export class Lineup {
     const a = pred?.aimAssist, spot = a?.spot;
     if (!this._autoAimLie || this.flying || this._dragging || !pred || pred.isPutt || !spot || spot.kind === 'pin') return;
     if (isNearGreen(this.state?.distToPinYd ?? Infinity) || !Number.isFinite(a.offsetDeg)) return;
-    if (Math.abs(a.offsetDeg - this.aim) >= 0.3) this.setAim(a.offsetDeg, { auto: spot });
+    // v5:clarity one lie and one club are followed a few times at most (aim-readout.mjs
+    // followAuto): an answer that kept moving swung the aim line to and fro for ever
+    const f = followAuto(this._follow, { key: `${this.lieKey}|${this.club}`, aim: this.aim, autoDeg: a.offsetDeg });
+    this._follow = f.memo;
+    if (f.gaveUp) { this._autoAimLie = false; return; }
+    if (f.aim != null) this.setAim(f.aim, { auto: spot });
     else if (!this.autoSpot) { this.autoSpot = spot; this.aimMap.setAuto(spot); }
+  }
+
+  // ---- v5:clarity the aim mark and the readout (aim-readout.mjs) ----
+  // The mark: a target the player puts on the aim line (a click on the map, or the up and
+  // down keys) to read how far away it is. distM from the ball, or null: no mark. It is
+  // never limited by the club in hand, and it does not change the shot: the swing is real.
+  setMark(distM) {
+    this.mark = Number.isFinite(distM) && distM > 0 ? distM : null;
+    this.aimMap.setMark(this.mark);
+    this._renderAimReadout();
+  }
+
+  // the keys: nearer or farther by 5 yd steps; the first press starts from where this club
+  // is predicted to stop (else the pin's distance)
+  nudgeMark(steps) {
+    const s = this.state, p = this.pred;
+    if (!s || !s.loaded || (p && p.isPutt)) return;
+    const from = this.mark ?? ((p && p.totalYd > 0 ? p.totalYd : s.distToPinYd || 100) * YD);
+    this.setMark(stepMark(from, this.mark == null ? 0 : steps));
+  }
+
+  // back at the pin: the aim straight at it, the mark gone
+  aimAtPin() { this.setMark(null); this.setAim(0); }
+
+  // What the shot card says under TO PIN: how far the aim mark is (and what it plays like
+  // when it sits higher or lower), the club in hand as a note when the mark is well past or
+  // short of it, and the gadgets the aim line runs through or near, by name.
+  _renderAimReadout() {
+    const box = $('sc-aim'), gad = $('sc-gad');
+    if (!box || !gad) return;
+    const s = this.state, p = this.pred;
+    const live = s && s.loaded && !s.holed && !(p && p.isPutt) && !isNearGreen(s.distToPinYd ?? Infinity);
+    const r = live ? aimReadout({
+      ball: s.ball, pin: s.pin, baseAimDeg: s.aimDeg - (s.aimOffset || 0), offsetDeg: this.aim, markM: this.mark,
+      hAt: this.scene.geo && typeof this.scene.hAt === 'function' ? (x, y) => this.scene.hAt(x, y) : null,
+      club: p && !p.isPutt && p.totalYd > 0 ? { name: this.clubInfo.name, totalYd: p.totalYd } : null,
+      gadgets: this.scene.geo?.gadgets || [],
+    }) : null;
+    const m = r && r.mark;
+    let html = '';
+    if (m) {
+      html = `<span class="lbl">TO AIM MARK</span><b data-yardage>${U.yards(m.yd, { up: true })}</b>`;
+      if (m.playsYd != null) html += `<span class="sc-aim-plays">${m.riseFt > 0 ? 'UPHILL' : 'DOWNHILL'}: PLAYS <b data-yardage>${U.yards(m.playsYd, { up: true })}</b></span>`;
+      // (a cliff or a gorge: no "plays like", the height as it is)
+      else if (m.riseFt != null && Math.abs(m.riseFt) >= 6) html += `<span class="sc-aim-plays">THE GROUND THERE IS <b data-yardage>${U.height(Math.abs(m.riseFt), { up: true })}</b> ${m.riseFt > 0 ? 'HIGHER' : 'LOWER'}</span>`;
+      const c = r.club;
+      if (c && c.note) html += `<span class="sc-aim-club">${c.note === 'beyond' ? 'PAST' : 'SHORT OF'} YOUR ${esc(c.name.toUpperCase())} (ABOUT <i data-yardage>${U.yards(c.totalYd, { up: true })}</i>)</span>`;
+    }
+    box.innerHTML = html;
+    box.classList.toggle('hidden', !m);
+    const rows = r ? r.gadgets : [];
+    gad.innerHTML = rows.length
+      ? `<span class="lbl">ON YOUR LINE</span>${rows.map((g) => `<span class="sc-gad-row"><b>${g.mph != null ? `${U.speed(g.mph, { up: true })} ` : ''}${esc(g.name)}</b> <i data-yardage>${U.yards(g.yd, { up: true })}</i></span>`).join('')}`
+      : '';
+    gad.classList.toggle('hidden', !rows.length);
   }
 
   // Yardage details on or off (menu): the rings and the hazard and green numbers.
@@ -466,24 +545,24 @@ export class Lineup {
     if (!s) return;
     const p = this.pred;
     const d = s.distToPinYd;
-    $('lie-pin').innerHTML = d > 45 ? num(d, 'yd') : num(d * 3, 'ft');
-    $('mm-topin').textContent = d > 45 ? `${Math.round(d)} yd` : `${Math.round(d * 3)} ft`;
+    $('lie-pin').innerHTML = d > 45 ? yds(d) : fts(d * 3);   // v5:units
+    $('mm-topin').textContent = d > 45 ? U.yards(d) : U.feet(d * 3);
     // the green's front and back on the line through the pin (none once on the green)
     const g = this.marks?.green;
     const fb = g && !s.holed && !(p && p.isPutt);
-    const unit = d > 45 ? '' : '<small>yd</small>';
-    $('sc-fb').innerHTML = fb ? `FRONT <b>${Math.round(g.frontYd)}</b>${unit} · BACK <b>${Math.round(g.backYd)}</b>${unit}` : '';
-    $('pl-fb').innerHTML = fb ? `F <b>${Math.round(g.frontYd)}</b> · B <b>${Math.round(g.backYd)}</b>` : '';
+    const unit = d > 45 ? '' : `<small>${U.ydWord()}</small>`;
+    $('sc-fb').innerHTML = fb ? `FRONT <b>${Math.round(U.yd(g.frontYd))}</b>${unit} · BACK <b>${Math.round(U.yd(g.backYd))}</b>${unit}` : '';
+    $('pl-fb').innerHTML = fb ? `F <b>${Math.round(U.yd(g.frontYd))}</b> · B <b>${Math.round(U.yd(g.backYd))}</b>` : '';
     const show = p && !p.isPutt && Number.isFinite(p.playsLikeYd) && d > 45;
     $('sc-plays-box').classList.toggle('hidden', !show);
-    if (show) $('sc-plays').innerHTML = num(p.playsLikeYd, 'yd');
+    if (show) $('sc-plays').innerHTML = yds(p.playsLikeYd);
     // why it plays that way: each condition's share of the difference, in yards
     let why = '';
     if (show) {
       const e = p.effects || {};
       const k = p.carryYd > 0 ? d / p.carryYd : 1;
       const parts = [];
-      const add = (label, v) => { const r = Math.round(v); if (Math.abs(r) >= 1) parts.push(`${label} ${r > 0 ? '+' : '−'}${Math.abs(r)}`); };
+      const add = (label, v) => { const r = Math.round(U.yd(v)); if (Math.abs(r) >= 1) parts.push(`${label} ${r > 0 ? '+' : '−'}${Math.abs(r)}`); };
       add('Wind', -(e.windCarryYd || 0) * k);
       add('Air', -(e.airCarryYd || 0) * k);
       const pinUp = this._pinRiseFt();
@@ -493,7 +572,7 @@ export class Lineup {
     $('sc-why').textContent = why;
     $('hud-lie').textContent = s.holed ? 'Holed' : (SURFACE_WORDS[s.lie] || s.lie || '–');
     const rise = this._pinRiseFt();
-    $('sc-elev').textContent = Number.isFinite(rise) ? `${rise >= 0 ? '↑' : '↓'} ${Math.abs(Math.round(rise))} ft` : '–';
+    $('sc-elev').textContent = Number.isFinite(rise) ? `${rise >= 0 ? '↑' : '↓'} ${Math.abs(Math.round(U.ft(rise)))} ${U.ftWord()}` : '–';
   }
 
   // the pin's height above the ball, in feet

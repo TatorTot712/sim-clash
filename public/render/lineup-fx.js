@@ -8,6 +8,7 @@
 // camera-facing ribbons a fixed number of pixels wide, so they read the same at 20 m and
 // 250 m. Unlit, no shadows, a handful of draw calls.
 import * as THREE from 'three';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const YD = 0.9144;
 // Labels are placed in this order each frame and a later one that would overlap an
@@ -171,7 +172,7 @@ export class LineupFx {
     for (const hz of list) {
       const [x, y] = hz.at;
       const lift = hz.kind === 'water' ? 3 : 1.2;
-      const txt = hz.open ? `${Math.round(hz.frontYd)}+` : `${Math.round(hz.frontYd)}<i>–</i>${Math.round(hz.backYd)}`;
+      const txt = hz.open ? `${Math.round(U.yd(hz.frontYd))}+` : `${Math.round(U.yd(hz.frontYd))}<i>–</i>${Math.round(U.yd(hz.backYd))}`;   // v5:units
       this._label(this.V(x, y, this.hAt(x, y) + lift), txt, `haz ${hz.kind}`, 'haz');
     }
   }
@@ -210,10 +211,12 @@ export class LineupFx {
   setArcs({ ball, aimDeg, reachYd }) {
     this._clear(this.arcs, 'arc');
     if (!ball || !(reachYd > 30)) return;
-    const step = reachYd > 160 ? 50 : 25;
+    // v5:units the rings step in the player's units: every 50 (25) yards, or every 50 (25) metres
+    const per = U.isMetric() ? 1 : YD, reach = U.isMetric() ? reachYd * YD : reachYd;
+    const step = reach > 160 ? 50 : 25;
     const a0 = aimDeg * Math.PI / 180;
-    for (let yd = step; yd <= reachYd + 1e-6; yd += step) {
-      const r = yd * YD;
+    for (let yd = step; yd <= reach + 1e-6; yd += step) {
+      const r = yd * per;
       const half = Math.min(0.42, 32 / r);
       const pts = [];
       const n = Math.max(12, Math.ceil((2 * half * r) / 1.6));
@@ -245,7 +248,7 @@ export class LineupFx {
     };
     this.cup.add(lineMesh(ring(0.45), { color: 0xffffff, alpha: 0.95, px: 2.6, order: 13 }));
     this.cup.add(lineMesh(ring(0.8), { color: 0xffffff, alpha: 0.35, px: 1.6, order: 13 }));
-    this._label(this.V(cup.x, cup.y, this.hAt(cup.x, cup.y) + 2.75), `${Math.round(cup.ft)}<span>ft</span>`, 'cup', 'cup');
+    this._label(this.V(cup.x, cup.y, this.hAt(cup.x, cup.y) + 2.75), `${U.feetN(cup.ft)}<span>${U.ftWord()}</span>`, 'cup', 'cup');   // v5:units
   }
 
   // The predicted shot (lib/predict.js) or null. near: a chip or pitch round the green,
@@ -316,13 +319,13 @@ export class LineupFx {
         const tick = [[x + Math.cos(a) * R * 0.45, y + Math.sin(a) * R * 0.45], [x + Math.cos(a) * R * 0.95, y + Math.sin(a) * R * 0.95]];
         this.pred.add(lineMesh(this._drape(tick, 0.12), { color: 0xffffff, alpha: 0.95, px: 2.2, order: 13 }));
       }
-      this._label(this.V(x, y, this.hAt(x, y) + 3.2), `${Math.round(p.totalYd)}<span>y</span>`, 'target', 'pred');
+      this._label(this.V(x, y, this.hAt(x, y) + 3.2), `${Math.round(U.yd(p.totalYd))}<span>${U.yShort()}</span>`, 'target', 'pred');   // v5:units
     }
     // the pin: its distance from the ball, over the flag (placed each frame, update())
     if (pin && p.path.length) {
       const b0 = p.path[0];
       const yd = Math.hypot(pin.x - b0.x, pin.y - b0.y) / YD;
-      this._label(new THREE.Vector3(), `${Math.round(yd)}<span>y</span>`, 'pin', 'pin');
+      this._label(new THREE.Vector3(), `${Math.round(U.yd(yd))}<span>${U.yShort()}</span>`, 'pin', 'pin');   // v5:units
     }
   }
 

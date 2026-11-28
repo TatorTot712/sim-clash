@@ -11,9 +11,13 @@
 //           strongest wind the hole gets, and runs onto the green; an average drive is in
 //           the pool, an iron in the sand).
 //   ROCKET  over the sand, the pool, the green and the colossi onto the Upper Court, 26 m
-//           above the green: only a boosted ball gets up there. The city wall throws a long
-//           one back (the very longest comes down on the city roof, 100 m up), and from
-//           either it is a flick straight down at the flag.
+//           above the green: only a boosted ball gets up there. The court runs 96 m back to
+//           the city wall, and the wall is SHEER: a long one flies into it, comes off it
+//           downward and lands on the court at its foot (rock is hard: a wall that leaned
+//           threw the ball straight back over the green). The very longest comes down on
+//           the city roof, 100 m up. From either it is a flick straight down at the flag.
+//           The escarpment under the court is sheer too: a Rocket that comes up short of
+//           its lip drops behind the green, not back into the Gate Pool.
 //   (the right fairway is shorter than the left and tighter, with the oasis beyond it)
 // Local metres, x east, y north; the tee is the origin. Heights are metres above the oasis.
 
@@ -24,6 +28,11 @@ const PIN = [16, 261];                                   // 286 yd straight
 const LINE = [TEE, [-34, 150], PIN];                     // the safe way round: 301 yd
 const TEE_H = 26, FLOOR = 4, GREEN_H = 5.4, COURT_H = 32, CITY_H = 104;
 const OASIS_LEVEL = 1, POOL_LEVEL = 2.2;
+// The two rock faces on the Rocket's line, each WALL_M of ground from foot to top (two cells of
+// the grid: as sheer as a height field gets). SCARP_Y: the foot of the escarpment behind the
+// green (its lip is the front of the Upper Court); WALL_Y: the foot of the city wall behind the
+// court (96 m of court in front of it: a ball off the top of the wall lands 50 m out).
+const SCARP_Y = 297, WALL_Y = 398, WALL_M = 4;
 const ss = L.smoothstep;
 
 // A polygon's signed distance (positive inside), not worked out at all beyond `reach`
@@ -44,8 +53,8 @@ const apron = L.blob(16, 238, 20, 9, { wobble: 0.04, seed: 5 });               /
 const green = L.blob(PIN[0], PIN[1], 19, 16, { wobble: 0.05, seed: 4 });       // 38 x 32 m
 const greenApron = L.offsetPolygon(green, 4);
 const oasis = L.blob(122, 204, 24, 46, { wobble: 0.08, seed: 6, rotDeg: -8 }); // water: beyond the right fairway
-const court = L.blob(16, 327, 40, 19, { wobble: 0.04, seed: 21 });             // the Upper Court: the rocket's landing pad
-const roof = L.blob(22, 412, 38, 20, { wobble: 0.04, seed: 22 });              // the city roof: where the very longest rocket comes down
+const court = L.blob(16, 324, 40, 16, { wobble: 0.04, seed: 21 });             // the Upper Court: the rocket's landing pad
+const roof = L.blob(22, WALL_Y + 36, 38, 20, { wobble: 0.04, seed: 22 });              // the city roof: where the very longest rocket comes down
 const moat = L.capsule([[-18, 304], [16, 305.5], [50, 304]], 5);               // sand along the court's lip: the last brake
 const bunkers = [
   L.blob(-13, 277, 7, 6, { wobble: 0.08, seed: 12, rotDeg: 20 }),              // left of the green
@@ -105,14 +114,18 @@ function height(x, y) {
   // the escarpment behind the green, with the Upper Court on top; the cliff city above that
   const lane = 1 - ss(58, 110, Math.abs(x - 16));                              // straight behind the green the cliffs run true
   const scarpY = y + (1 - lane) * (16 * edgeNoise(x * 1.3, 40) + 0.05 * Math.abs(x - 16));
-  const scarp = ss(286, 301, scarpY);
+  // (sheer straight behind the green, the old rounded bank where the cliffs wander off to the sides)
+  const scarp = L.lerp(ss(286, 301, scarpY), L.clamp((scarpY - SCARP_Y) / WALL_M, 0, 1), lane);
   if (scarp) {
     const top = lane * courtFloor(y) + (1 - lane) * (COURT_H + 1.5 + 0.35 * dunes(x, y) + rockNoise(x, y));
     h = L.lerp(h, top, scarp);
   }
   const wallY = y + (1 - lane) * (22 * edgeNoise(x * 1.1, 300) - 0.04 * Math.abs(x - 16));
-  const wall = ss(352, 384, wallY);
-  if (wall) h = L.lerp(h, lane * (CITY_H + 0.03 * Math.max(0, y - 392)) + (1 - lane) * ledges(CITY_H - 8 + 5 * rockNoise(x * 0.5, y * 0.5), 9, 0.6), wall);
+  // (the wall is sheer behind the court: a ball that flies into it comes off it downward and lands
+  // on the court. The face that leaned, 72 m up over 32 m, sent it straight back over the green.)
+  const wallA = L.lerp(352, WALL_Y, lane), wallB = L.lerp(384, WALL_Y + WALL_M, lane);
+  const wall = L.lerp(ss(wallA, wallB, wallY), L.clamp((wallY - wallA) / (wallB - wallA), 0, 1), lane);
+  if (wall) h = L.lerp(h, lane * (CITY_H + 0.03 * Math.max(0, y - (WALL_Y + 16))) + (1 - lane) * ledges(CITY_H - 8 + 5 * rockNoise(x * 0.5, y * 0.5), 9, 0.6), wall);
 
   // the bluff the tee stands on: its lip is the front of the tee, so the whole hole is in view
   const bluff = ss(30, 6, y + 0.004 * x * x) * (1 - ss(120, 190, Math.abs(x)));
@@ -166,7 +179,7 @@ const props = [
   P('obelisk', -9, 227, 18), P('obelisk', 58, 238, 18),
   P('torch', -8, 246, 3.2), P('torch', 40, 246, 3.2), P('torch', -8, 278, 3.2), P('torch', 40, 280, 3.2),
   // four colossi seated against the escarpment, watching the green
-  ...[-28, -6, 40, 62].map((x) => face('statue', x, 290, 22, x, 200)),
+  ...[-28, -6, 40, 62].map((x) => face('statue', x, SCARP_Y - 4, 22, x, 200)),
   // the screen, the stands and the crowd
   face('jumbotron', 82, 272, 13, PIN[0], PIN[1]), face('grandstand', 74, 256, 9, PIN[0], PIN[1]),
   face('crowd', 60, 276, 2.8, PIN[0], PIN[1]), face('crowd', -34, 268, 2.8, PIN[0], PIN[1]), face('crowd', -28, 250, 2.8, PIN[0], PIN[1]),
@@ -175,15 +188,16 @@ const props = [
 
   // --- the Upper Court: avenues of obelisks, the city gate and its colossi, towers on the wall
   ...[308, 320, 332, 344].flatMap((y) => [P('obelisk', -32, y, 13), P('obelisk', 64, y, 13)]),
-  face('gate', 44, 366, 34, 44, 200), face('statue', 76, 356, 26, 76, 200), face('statue', -18, 358, 26, -18, 200),
-  P('torch', -26, 314, 3.4), P('torch', 58, 314, 3.4), P('torch', -26, 338, 3.4), P('torch', 58, 338, 3.4),
+  // (the gate stands on the crest of the wall: at its foot it stood where 1 Rocket in 25 comes to rest, the ball inside it)
+  face('gate', 44, WALL_Y + 12, 34, 44, 200), face('statue', 76, WALL_Y - 10, 26, 76, 200), face('statue', -18, WALL_Y - 9, 26, -18, 200),
+  P('torch', -26, 314, 3.4), P('torch', 58, 314, 3.4), P('torch', -26, 338, 3.4), P('torch', 58, 338, 3.4), P('torch', -26, 362, 3.4), P('torch', 58, 362, 3.4),
   face('crowd', -40, 326, 2.8, 16, 327), face('crowd', 72, 328, 2.8, 16, 327),
   P('flag-banner', -24, 302, 8), P('flag-banner', 56, 302, 8),
   face('tower', -60, 404, 26, -60, 200), face('tower', 100, 404, 26, 100, 200), face('tower', -150, 420, 22, -150, 200), face('tower', 190, 424, 22, 190, 200),
-  face('castle', 22, 462, 40, 22, 200), face('temple', -100, 456, 26, -100, 200), face('temple', 136, 460, 24, 136, 200),
-  P('ruins', -30, 420, 10, 30), P('ruins', 76, 426, 10, 200), P('obelisk', -24, 400, 20), P('obelisk', 68, 402, 20),
+  face('castle', 22, WALL_Y + 86, 40, 22, 200), face('temple', -100, 456, 26, -100, 200), face('temple', 136, 460, 24, 136, 200),
+  P('ruins', -30, 420, 10, 30), P('ruins', 76, 426, 10, 200), P('obelisk', -24, WALL_Y + 16, 20), P('obelisk', 68, WALL_Y + 18, 20),
   // the pyramids: two on the escarpment either side of the court, one beyond the city, small ones in the dunes
-  P('pyramid', -96, 336, 58, 12), P('pyramid', 132, 342, 68, -8), P('pyramid', 40, 520, 90, 20),
+  P('pyramid', -96, 336, 58, 12), P('pyramid', 132, 342, 68, -8), P('pyramid', 40, WALL_Y + 144, 90, 20),
   P('pyramid', -200, 330, 34, 30), P('pyramid', 214, 326, 30, -20), P('pyramid', -196, 76, 22, 15), P('pyramid', 206, 44, 26, -10), P('pyramid', 180, 300, 16, 5),
 
   // --- the sphinx watches the split; ruins and a statue among the fairways
@@ -251,7 +265,7 @@ module.exports = {
     routes: [
       { id: 'safe', name: 'The Left Fairway', note: 'Wide and dry, round the Great Sand Sea: a hybrid or a drive, then a wedge.' },
       { id: 'risky', name: 'Knock on the Gate', note: 'Straight at the flag: 246 yards of carry over the sand and the Gate Pool, and it runs on.' },
-      { id: 'rocket', name: 'The Upper Court', note: 'A Rocket clears the lot and lands on top of the escarpment. A flick down from there.' },
+      { id: 'rocket', name: 'The Upper Court', note: 'A Rocket clears the lot and lands on top of the escarpment. Too long and the city wall drops it back onto the court. A flick down from there.' },
     ],
   },
   surfaces: [
@@ -274,12 +288,12 @@ module.exports = {
     L.capsule([[-130, 182], [-96, 196], [-70, 250], [-40, 268]], 7),
     L.capsule([[96, 100], [84, 180], [70, 250]], 6),
     L.capsule([[-90, 293], [16, 294], [120, 293]], 12),
-    L.capsule([[-90, 372], [16, 374], [120, 372]], 30),
+    L.capsule([[-110, 370], [-52, 386], [16, WALL_Y + 2], [84, 386], [142, 370]], [30, 18, 12, 18, 30]),
   ],
   props,
   gadgets,
   // far out over the dunes on every side, and up in the cliff city
-  obLine: L.rect(-252, -122, 272, 486),
+  obLine: L.rect(-252, -122, 272, 508),
   height,
   sea: false,
   probes: [
@@ -292,14 +306,17 @@ module.exports = {
     { at: [-62, 236], kind: 'fairway', what: 'the left fairway where a long drive finishes' },
     { at: [58, 120], kind: 'fairway', what: 'the right fairway' },
     { at: [16, 327], kind: 'fairway', what: 'the Upper Court' },
-    { at: [22, 412], kind: 'fairway', what: 'the city roof' },
+    { at: [22, WALL_Y + 36], kind: 'fairway', what: 'the city roof' },
+    { at: [16, WALL_Y - 20], kind: 'rough', what: 'the back of the court, under the city wall: desert, where a ball off the wall comes down' },
+    { at: [16, WALL_Y + 2], kind: 'rock', what: 'the city wall (sheer rock)' },
     { at: [16, 305.5], kind: 'bunker', what: 'the sand along the court\'s lip' },
     { at: [122, 204], kind: 'water', what: 'the oasis' },
     { at: [92, 222], kind: 'rough', what: 'through the right fairway is desert, not water' },
     { at: [-13, 277], kind: 'bunker', what: 'the bunker left of the green' },
     { at: [46, 258], kind: 'bunker', what: 'the bunker right of the green' },
     { at: [4, 104], kind: 'rough', what: 'the desert between the fairways' },
-    { at: [16, 293], kind: 'rough', what: 'the escarpment behind the green' },
+    { at: [16, SCARP_Y + 2], kind: 'rock', what: 'the escarpment behind the green (drawn as rock, plays as rock)' },
+    { at: [16, SCARP_Y - 7], kind: 'rough', what: 'the foot of the escarpment: where a Rocket that came up short drops' },
     { at: [-110, 120], kind: 'rough', what: 'a wide miss left is still in play' },
     { at: [150, 100], kind: 'rough', what: 'a wide miss right is still in play' },
     { at: [-262, 150], kind: 'ob', what: 'far over the western dunes' },

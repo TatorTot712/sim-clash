@@ -26,8 +26,8 @@
  *   // unlock() is auto-wired to the first pointerdown/keydown on window, but you
  *   // may also call it yourself from any user gesture handler.
  *   sfx.cue('strike', { intensity: 0.9 });
- *   sfx.crowd(0.6);           // crowd murmur/cheer bed, 0..1
- *   sfx.duck(0.7, 1.5);       // pull the bed down 70 % for 1.5 s (slow motion, banners)
+ *   sfx.crowd(0.6);           // does nothing (v6: no continuous crowd bed, no looping audio)
+ *   sfx.duck(0.7, 1.5);       // pull the crowd bus down 70 % for 1.5 s (slow motion, banners)
  *
  * Signal flow:
  *   cue voices ─┐
@@ -44,8 +44,7 @@
  * a category has a voice limit; there is one crowd reaction, one outcome sting and one beat
  * of the world at a time. moment() plays one shot outcome as one moment.
  *
- * Gain staging (measured in Chromium): any single cue peaks ≤ ~0.5 at the cue bus and
- * the crowd bed ≤ ~0.35. The compressor adds its own automatic makeup (~×1.3), and the
+ * Gain staging (measured in Chromium): any single cue peaks ≤ ~0.5 at the cue bus. The compressor adds its own automatic makeup (~×1.3), and the
  * soft-clip stage after it caps the signal at 0.92, so stacked cues can never clip.
  *
  * Every public method is a no-op when the Web Audio API is unavailable or the
@@ -227,13 +226,10 @@ const VOICE = {
 // Sampled effects: generated at −21 LUFS, played a little hotter than a hand-dropped override.
 const SAMPLE_GAIN = 0.9;
 
-// Crowd bed tuning (linear gains). Peak of the whole bed ≈ 0.35 at level 1.
+// The crowd bus (linear gains): the one-shot crowd cues (oooh, roar, applause) play through it.
+// (v6: the continuous crowd bed that once ran on it, and its whoops, are gone: no looping audio.)
 const CROWD = {
   bus: 0.46,      // crowd bus → compressor
-  murmur: 0.22,   // murmur layer at full level
-  cheer: 0.2,     // cheer layer at full level
-  whoop: 0.045,   // loudest single whoop / clap
-  breathe: 0.2,   // ± slow LFO depth on the whole bed
   reverbSend: 0.12,
 };
 
@@ -298,16 +294,14 @@ function makeImpulse(ctx, seconds = 1.5, decay = 4.5) {
 }
 
 export class ArcadeAudio {
-  // ambience: the continuous crowd bed. OFF by default: a synthesized murmur is filtered
-  // noise, and left running between shots it reads as wind or hiss, not as a crowd. With
-  // it off, crowd() does nothing and only the one-shot cues play. Turn it on only with a
-  // recorded crowd loop to play.
+  // There is no continuous crowd bed (v6: the 'ambience' option and its looping murmur were
+  // removed; the house rule is no looping or continuous audio): crowd() does nothing and
+  // only the one-shot cues play. An `ambience` passed in is ignored.
   // voice: the announcer pack ('announcer', 'arena', ...). Default: ?voice=<pack> in the page
   // address, else 'announcer'. voiceBase / namesBase / namesApi: where the packs, the
   // rendered player names and the name-rendering API live (namesApi: null turns that off).
-  constructor({ sfxBase = '/arcade/sfx/', volume = 0.8, ambience = false, voice = null,
+  constructor({ sfxBase = '/arcade/sfx/', volume = 0.8, voice = null,
     voiceBase = '/arcade/voice/', namesBase = '/voice/names/', namesApi = '/api/voice/' } = {}) {
-    this._ambience = !!ambience;
     this._sfxBase = String(sfxBase || '/arcade/sfx/');
     if (!this._sfxBase.endsWith('/')) this._sfxBase += '/';
     const slash = (s) => (s.endsWith('/') ? s : `${s}/`);
@@ -349,10 +343,6 @@ export class ArcadeAudio {
     this._samples = new Map(); // cue name → decoded AudioBuffer override
     this._probed = false;
 
-    this._crowd = null;        // crowd graph, built lazily
-    this._crowdLevel = 0;
-    this._crowdRamp = 0.6;
-    this._whoopTimer = 0;
 
     const w = typeof window !== 'undefined' ? window : null;
     this._AC = w ? (w.AudioContext || w.webkitAudioContext) : null;
@@ -729,6 +719,33 @@ export class ArcadeAudio {
     }
   }
 
+  /**
+   * v5:rival A recording that is not of the announcer's pack, by its address (a rival's
+   * line: /arcade/rivals/<id>/voice/<line id>.mp3). It goes through the announcer's own
+   * queue, so the two never overlap, the master volume and the mute apply, and it plays
+   * once. Its priority is below the announcer's, so it waits for an announcer line that is
+   * speaking (maxWaitMs; then it is dropped). Once it has started it is let finish (`hold`):
+   * an announcer line that arrives meanwhile speaks straight after it. Never throws.
+   */
+  sayClip(url, options) {
+    try {
+      const { priority = 0, maxWaitMs = 2500, onStart = null } = options || {};
+      if (typeof url !== 'string' || !url || !this._ready() || !this._enabled) return false;
+      return this._queue.say({ clip: url }, { priority, gapMs: 0, maxWaitMs, hold: true, onStart });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * v6 Stop and forget the recordings sayClip() queued (a rival's lines: waiting, or playing),
+   * and nothing else: the announcer's own lines carry on. For when the player leaves the match
+   * the rival was talking in. -> how many were dropped. Never throws.
+   */
+  stopClips() {
+    try { return this._queue.dropClips(); } catch (_) { return 0; }
+  }
+
   /** Cut the announcer off and forget every line that is waiting (a moment()'s pending steps too). */
   stopVoice() {
     try { this._cancelMoment(); } catch (_) { /* ignore */ }
@@ -781,14 +798,8 @@ export class ArcadeAudio {
     }
   }
 
-  /** Continuous crowd bed level, 0 (silent) … 1 (full cheer), crossfaded over rampSeconds. */
-  crowd(level, rampSeconds = 0.6) {
-    if (!this._ambience) { this._crowdLevel = 0; return; }   // no continuous bed (see the constructor)
-    this._crowdLevel = clamp(Number(level) || 0, 0, 1);
-    this._crowdRamp = Math.max(0.02, Number(rampSeconds) || 0.6);
-    if (!this._ready()) return; // applied on unlock
-    try { this._applyCrowd(this._crowdLevel, this._crowdRamp); } catch (_) { /* ignore */ }
-  }
+  /** Kept for the callers that set a crowd level: there is no continuous crowd bed (v6), so it does nothing. */
+  crowd(level, rampSeconds = 0.6) { void level; void rampSeconds; }
 
   /**
    * Temporarily lower the crowd bed (slow motion, banner stings). `amount` 0..1 is how
@@ -818,14 +829,12 @@ export class ArcadeAudio {
     if (this._disposed) return;
     this._disposed = true;
     this._detachGesture();
-    if (this._whoopTimer) { clearTimeout(this._whoopTimer); this._whoopTimer = 0; }
     this.stopVoice();
     this._cancelMoment();
     this._endSwell(0.01);
     this._stopCues();
     const ctx = this._ctx;
     this._ctx = null;
-    this._crowd = null;
     this._samples.clear();
     this._sfx.clear();
     this._sfxFetches.clear();
@@ -844,13 +853,7 @@ export class ArcadeAudio {
 
   _onState() {
     if (!this._ctx || this._disposed) return;
-    if (this._ctx.state === 'running') {
-      this._detachGesture();
-      // a crowd level requested before unlock takes effect now
-      if (this._crowdLevel > 0 && !this._crowd) {
-        try { this._applyCrowd(this._crowdLevel, this._crowdRamp); } catch (_) { /* ignore */ }
-      }
-    }
+    if (this._ctx.state === 'running') this._detachGesture();
   }
 
   _detachGesture() {
@@ -1317,6 +1320,7 @@ export class ArcadeAudio {
   /** VoiceQueue's loader: an item -> a clip or null. */
   async _loadVoiceItem(item) {
     if (!this._ctx || this._disposed || !this._enabled) return null;
+    if (item.kind === 'clip') return /^\/arcade\/rivals\/[a-z0-9]+\/voice\/[A-Za-z0-9.]+\.mp3$/.test(item.url) ? this._voiceClip(item.url) : null;   // v5:rival a rival's recorded line (sayClip)
     if (item.kind === 'name') {
       const slug = nameSlug(item.name);
       if (!slug) return null;
@@ -1423,121 +1427,6 @@ export class ArcadeAudio {
         // no file (or undecodable): the synth stays in charge of this cue
       }
     }));
-  }
-
-  // ───────────────────────────── crowd bed ─────────────────────────────
-
-  _ensureCrowd() {
-    if (this._crowd) return this._crowd;
-    const ctx = this._ctx;
-    const t = ctx.currentTime;
-    const c = {};
-
-    // whole-bed "breathing": gain 1 ± slow LFOs, plus a faster flutter for chatter texture
-    c.breath = ctx.createGain();
-    c.breath.gain.value = 1;
-    c.breath.connect(this._crowdBus);
-    const lfo = (rate, depth) => {
-      const o = ctx.createOscillator();
-      o.frequency.value = rate;
-      const g = ctx.createGain();
-      g.gain.value = depth;
-      o.connect(g);
-      g.connect(c.breath.gain);
-      o.start(t);
-      return o;
-    };
-    c.lfos = [lfo(0.11, CROWD.breathe * 0.6), lfo(0.237, CROWD.breathe * 0.4), lfo(4.3, 0.05)];
-
-    c.murmur = ctx.createGain();
-    c.murmur.gain.value = EPS;
-    c.murmur.connect(c.breath);
-    c.cheer = ctx.createGain();
-    c.cheer.gain.value = EPS;
-    c.cheer.connect(c.breath);
-
-    const band = (src, type, f, Q, g, dest) => {
-      const bq = ctx.createBiquadFilter();
-      bq.type = type;
-      bq.frequency.value = f;
-      bq.Q.value = Q;
-      const gn = ctx.createGain();
-      gn.gain.value = g;
-      src.connect(bq);
-      bq.connect(gn);
-      gn.connect(dest);
-    };
-
-    // murmur: brown noise shaped into three vowel-ish bands (brown has little energy up
-    // there, hence the band gains)
-    const brown = ctx.createBufferSource();
-    brown.buffer = this._brown;
-    brown.loop = true;
-    band(brown, 'bandpass', 280, 0.8, 2.5, c.murmur);
-    band(brown, 'bandpass', 620, 1.6, 4.0, c.murmur);
-    band(brown, 'bandpass', 1100, 1.2, 5.0, c.murmur);
-
-    // cheer: brighter white-noise bands
-    const white = ctx.createBufferSource();
-    white.buffer = this._white;
-    white.loop = true;
-    band(white, 'bandpass', 1600, 0.6, 1.0, c.cheer);
-    band(white, 'highpass', 3500, 0.7, 0.3, c.cheer);
-    band(white, 'bandpass', 700, 1.0, 0.5, c.cheer);
-
-    brown.start(t, rnd(0, 1.5));
-    white.start(t, rnd(0, 1.5));
-    c.brown = brown;
-    c.white = white;
-    this._crowd = c;
-    return c;
-  }
-
-  _applyCrowd(level, ramp) {
-    const c = this._ensureCrowd();
-    const t = this._ctx.currentTime;
-    // murmur is full by level 0.5 (perceptual curve so a low bed is still audible);
-    // the cheer layer fades in above 0.3
-    const murmur = level <= 0 ? EPS : CROWD.murmur * Math.pow(Math.min(1, level / 0.5), 0.6);
-    const cheer = CROWD.cheer * Math.max(0, (level - 0.3) / 0.7);
-    for (const [param, target] of [[c.murmur.gain, murmur], [c.cheer.gain, cheer]]) {
-      param.cancelScheduledValues(t);
-      param.setValueAtTime(Math.max(EPS, param.value), t);
-      param.exponentialRampToValueAtTime(Math.max(EPS, target), t + ramp);
-    }
-    if (level >= 0.3 && !this._whoopTimer) this._scheduleWhoop();
-  }
-
-  _scheduleWhoop() {
-    if (this._whoopTimer) clearTimeout(this._whoopTimer);
-    this._whoopTimer = 0;
-    if (this._disposed || !this._crowd || this._crowdLevel < 0.3) return;
-    const lvl = this._crowdLevel;
-    const delay = rnd(160, 900) / (0.35 + lvl); // sparse at 0.3, lively at 1
-    this._whoopTimer = setTimeout(() => {
-      this._whoopTimer = 0;
-      if (!this._ready() || !this._enabled) { this._scheduleWhoop(); return; }
-      try { this._whoop(this._crowdLevel); } catch (_) { /* ignore */ }
-      this._scheduleWhoop();
-    }, delay);
-  }
-
-  /** One random crowd event: a voiced whoop, a whistle blip or a clap. */
-  _whoop(level) {
-    const t = this._t0();
-    const v = this._voice(0.3, this._crowdBus);
-    const g = CROWD.whoop * (0.4 + 0.6 * level) / CROWD.bus; // compensate the bus gain
-    const pick = Math.random();
-    if (pick < 0.45) {
-      const f = rnd(230, 340);
-      this._osc(v, { t, type: 'sawtooth', f, f1: f * rnd(1.4, 1.8), glide: 0.22,
-        a: 0.04, peak: g * 0.8, hold: 0.05, r: 0.25, lp: 650, lpTo: 1100 });
-    } else if (pick < 0.75) {
-      const f = rnd(1400, 2600);
-      this._osc(v, { t, type: 'sine', f, f1: f * 1.25, glide: 0.1, a: 0.02, peak: g * 0.7, r: 0.14 });
-    } else {
-      this._noise(v, { t, buf: 'white', a: 0.001, peak: g, r: 0.03, hp: 1800, bp: 3000, q: 0.8 });
-    }
   }
 
   // ───────────────────────────── cues ─────────────────────────────

@@ -1,0 +1,559 @@
+{
+ "match.toGoText": [
+  "1 FT",
+  "1 FT",
+  "1 FT",
+  "3 FT",
+  "8 FT",
+  "23 FT",
+  "24 FT",
+  "37 FT",
+  "88 FT",
+  "90 FT",
+  "30 YD",
+  "31 YD",
+  "45 YD",
+  "46 YD",
+  "100 YD",
+  "100 YD",
+  "150 YD",
+  "164 YD",
+  "245 YD",
+  "313 YD",
+  "500 YD",
+  "1235 YD",
+  "–"
+ ],
+ "match.ftText": [
+  "1 IN",
+  "1 IN",
+  "2 IN",
+  "6 IN",
+  "12 IN",
+  "1.0 FT",
+  "1.3 FT",
+  "3.0 FT",
+  "6.8 FT",
+  "9.9 FT",
+  "10.0 FT",
+  "10.0 FT",
+  "14.2 FT",
+  "23.0 FT",
+  "25.0 FT",
+  "60.0 FT",
+  "99.9 FT",
+  "100.0 FT",
+  "100 FT",
+  "132 FT",
+  "300 FT",
+  "–"
+ ],
+ "match.windView": [
+  {
+   "known": true,
+   "tone": "moderate",
+   "num": "8",
+   "arrowDeg": 90,
+   "lines": [
+    "LEFT TO RIGHT",
+    "HELPING"
+   ],
+   "text": "8 MPH LEFT TO RIGHT"
+  },
+  {
+   "known": true,
+   "tone": "strong",
+   "num": "14",
+   "arrowDeg": 10,
+   "lines": [],
+   "text": "14 MPH"
+  },
+  {
+   "known": true,
+   "tone": "calm",
+   "num": "0",
+   "arrowDeg": null,
+   "lines": [
+    "NO WIND"
+   ],
+   "text": "0 MPH"
+  },
+  {
+   "known": false,
+   "tone": "pending",
+   "num": "4–12",
+   "arrowDeg": null,
+   "lines": [
+    "ROLLING THE WIND"
+   ],
+   "text": ""
+  },
+  {
+   "known": false,
+   "tone": "pending",
+   "num": "6",
+   "arrowDeg": null,
+   "lines": [
+    "ROLLING THE WIND"
+   ],
+   "text": ""
+  },
+  null
+ ],
+ "match.shotNeed": [
+  {
+   "text": "TEE SHOT · 150 YD · PAR 3",
+   "tone": "info"
+  },
+  {
+   "text": "FORWARD TEE · 96 YD · PAR 3",
+   "tone": "info"
+  },
+  {
+   "text": "ROCKET LOADED · 389 YD",
+   "tone": "rocket"
+  },
+  {
+   "text": "SHOT 2 · 164 YD TO THE PIN",
+   "tone": "info"
+  },
+  {
+   "text": "SHOT 2 · 45 YD TO THE PIN",
+   "tone": "info"
+  },
+  {
+   "text": "SHOT 3 · 24 FT TO THE PIN",
+   "tone": "info"
+  },
+  {
+   "text": "BEAT 14.2 FT",
+   "tone": "win"
+  },
+  {
+   "text": "BEAT 5 IN",
+   "tone": "win"
+  },
+  {
+   "text": "BEAT 132 FT",
+   "tone": "win"
+  }
+ ],
+ "match.menuItems": [
+  [
+   {
+    "id": "resume",
+    "label": "RESUME",
+    "sub": "BACK TO THE MATCH",
+    "on": true,
+    "ask": null
+   },
+   {
+    "id": "undo",
+    "label": "UNDO LAST SHOT",
+    "sub": "NO SWING TO TAKE BACK",
+    "on": false,
+    "ask": null
+   },
+   {
+    "id": "drop",
+    "label": "FREE DROP",
+    "sub": "ALEX: STUCK? BACK ON THE LINE · NO PENALTY · 132 YD OUT",
+    "on": true,
+    "ask": null
+   },
+   {
+    "id": "restart-hole",
+    "label": "RESTART HOLE",
+    "sub": "NO HOLE IS BEING PLAYED",
+    "on": false,
+    "ask": {
+     "title": "RESTART THE HOLE?",
+     "sub": "BOTH PLAYERS GO BACK TO THE TEE. THE SHOTS OF THIS HOLE ARE FORGOTTEN."
+    }
+   },
+   {
+    "id": "restart-match",
+    "label": "RESTART MATCH",
+    "sub": "SAME PLAYERS, FROM THE TOP",
+    "on": true,
+    "ask": {
+     "title": "RESTART THE MATCH?",
+     "sub": "THE SCORE IS WIPED. SAME PLAYERS, SAME FORMAT, HOLE ONE."
+    }
+   },
+   {
+    "id": "quit",
+    "label": "QUIT MATCH",
+    "sub": "NO RESULT. BACK TO THE COURSE.",
+    "on": true,
+    "ask": {
+     "title": "QUIT MATCH?",
+     "sub": "NOBODY WINS, NOTHING IS PAID. BACK TO THE COURSE."
+    }
+   }
+  ],
+  [
+   {
+    "id": "resume",
+    "label": "RESUME",
+    "sub": "BACK TO THE MATCH",
+    "on": true,
+    "ask": null
+   },
+   {
+    "id": "undo",
+    "label": "UNDO LAST SHOT",
+    "sub": "NO SWING TO TAKE BACK",
+    "on": false,
+    "ask": null
+   },
+   {
+    "id": "drop",
+    "label": "DROP ON THE LINE",
+    "sub": "ALEX: BACK ON THE FAIRWAY · +1 STROKE",
+    "on": true,
+    "ask": {
+     "title": "DROP ON THE LINE?",
+     "sub": "ALEX TAKES +1 STROKE. THE BALL GOES BACK ON THE FAIRWAY · 89 YD OUT."
+    }
+   },
+   {
+    "id": "restart-hole",
+    "label": "RESTART HOLE",
+    "sub": "NO HOLE IS BEING PLAYED",
+    "on": false,
+    "ask": {
+     "title": "RESTART THE HOLE?",
+     "sub": "BOTH PLAYERS GO BACK TO THE TEE. THE SHOTS OF THIS HOLE ARE FORGOTTEN."
+    }
+   },
+   {
+    "id": "restart-match",
+    "label": "RESTART MATCH",
+    "sub": "SAME PLAYERS, FROM THE TOP",
+    "on": true,
+    "ask": {
+     "title": "RESTART THE MATCH?",
+     "sub": "THE SCORE IS WIPED. SAME PLAYERS, SAME FORMAT, HOLE ONE."
+    }
+   },
+   {
+    "id": "quit",
+    "label": "EXIT TO MAIN MENU",
+    "sub": "QUIT THE MATCH · NO RESULT",
+    "on": true,
+    "ask": {
+     "title": "EXIT TO MAIN MENU?",
+     "sub": "THE MATCH ENDS. NOBODY WINS, NOTHING IS PAID."
+    }
+   }
+  ]
+ ],
+ "match.holeResultView": {
+  "how": "CLOSEST TO THE PIN: 6.8 FT BEATS 14.2 FT",
+  "rows": [
+   [
+    "6.8 FT",
+    "TO THE PIN"
+   ],
+   [
+    "14.2 FT",
+    "TO THE PIN"
+   ]
+  ]
+ },
+ "match.kit": [
+  "PAR 3 · 150 YD",
+  "412 YD",
+  "<div class=\"mt-wind mt-wind-moderate\" data-k=\"1|9|180|HURTING\" aria-label=\"Wind: 9 MPH\"><span class=\"mt-wind-k\">WIND</span><div class=\"mt-wind-body\">\n  <span class=\"mt-wind-dial \" aria-hidden=\"true\"><i class=\"mt-wind-pin\"></i><svg class=\"mt-wind-arrow\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" style=\"transform:rotate(180deg)\"><path d=\"M12 1.5l7.5 9.5h-4.7V22.5H9.2V11H4.5z\"/></svg></span>\n  <span class=\"mt-wind-c\"><span class=\"mt-wind-n \"><b>9</b><em>MPH</em></span>\n  <span class=\"mt-wind-l\"><b>HURTING</b></span></span></div></div>",
+  "<span class=\"mt-mid-wind mt-wind-moderate\" title=\"Wind: 9 MPH\"><svg class=\"mt-wind-arrow\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" style=\"transform:rotate(180deg)\"><path d=\"M12 1.5l7.5 9.5h-4.7V22.5H9.2V11H4.5z\"/></svg><b>9</b><em>MPH</em></span>",
+  "<div class=\"mt-wind mt-wind-pending\" data-k=\"0|3–9|null|ROLLING THE WIND\" aria-label=\"Wind: \"><span class=\"mt-wind-k\">WIND</span><div class=\"mt-wind-body\">\n  <span class=\"mt-wind-dial \" aria-hidden=\"true\"><i class=\"mt-wind-pin\"></i><b class=\"mt-wind-q\">?</b></span>\n  <span class=\"mt-wind-c\"><span class=\"mt-wind-n \"><b>3–9</b><em>MPH</em></span>\n  <span class=\"mt-wind-l\"><b>ROLLING THE WIND</b></span></span></div></div>"
+ ],
+ "party.partyNeed": [
+  {
+   "text": "TEE SHOT · 150 YD · PAR 3",
+   "tone": "info"
+  },
+  {
+   "text": "FORWARD TEE · 96 YD · PAR 3",
+   "tone": "info"
+  },
+  {
+   "text": "SHOT 2 · 164 YD TO THE PIN",
+   "tone": "info"
+  },
+  {
+   "text": "BEAT 14.2 FT",
+   "tone": "win"
+  }
+ ],
+ "bullseye.ftWords": [
+  "HOLED",
+  "1 IN",
+  "2 IN",
+  "6 IN",
+  "12 IN",
+  "1.0 FT",
+  "1.3 FT",
+  "3.0 FT",
+  "6.8 FT",
+  "9.9 FT",
+  "10.0 FT",
+  "10.0 FT",
+  "14.2 FT",
+  "23.0 FT",
+  "25.0 FT",
+  "60.0 FT",
+  "99.9 FT",
+  "100.0 FT",
+  "100 FT",
+  "132 FT",
+  "300 FT",
+  ""
+ ],
+ "bullseye.ballWords": [
+  {
+   "title": "NO SCORE",
+   "sub": "OFF THE TARGET · 46.2 FT",
+   "tone": "blank"
+  },
+  {
+   "title": "+50",
+   "sub": "INNER ×2 · 6.8 FT",
+   "tone": "score"
+  },
+  {
+   "title": "BULLSEYE!",
+   "sub": "+50 · 6 IN",
+   "tone": "bull"
+  },
+  {
+   "title": "MISS",
+   "sub": "IN THE WATER",
+   "tone": "miss"
+  }
+ ],
+ "duel.shotWords": [
+  "152 YD · LEFT 12 YD · 96 FT HIGH · 18 FT FROM THE PIN",
+  "88 YD · 28 FT HIGH · 3 FT FROM THE PIN",
+  "240 YD · RIGHT 14 YD · 110 FT HIGH",
+  "IN THE WATER"
+ ],
+ "duel.historyLine": {
+  "round": 1,
+  "by": "ALEX",
+  "call": "152 YD CARRY · INSIDE 40 FT · BENDS LEFT",
+  "out": "DAVE MATCHED",
+  "result": "matched"
+ },
+ "highlights.highlightLine": [
+  [
+   "LAGOON ISLAND",
+   "HOLE 2",
+   "34 FT PUTT"
+  ],
+  [
+   "CANYON RUN",
+   "288 YD CARRY"
+  ]
+ ],
+ "shell-core.TEST_SWINGS": [
+  [
+   "auto",
+   "SMART SWING",
+   "FITS THIS SHOT"
+  ],
+  [
+   "drive",
+   "DRIVE",
+   "245 YD"
+  ],
+  [
+   "iron",
+   "IRON",
+   "150 YD"
+  ],
+  [
+   "wedge",
+   "WEDGE",
+   "80 YD"
+  ],
+  [
+   "chip",
+   "CHIP",
+   "15 YD"
+  ],
+  [
+   "putt",
+   "PUTT",
+   "ROLLS IT"
+  ]
+ ],
+ "shell-core.PRACTICE_GAMES": [
+  [
+   "free",
+   "FREE PLAY",
+   "PLAY THE STAGE · NO SCORE · IT TEES UP AGAIN"
+  ],
+  [
+   "closest",
+   "CLOSEST TO THE PIN",
+   "5 BALLS · YOUR BEST ONE COUNTS"
+  ],
+  [
+   "putting",
+   "PUTTING CHALLENGE",
+   "9 PUTTS · 3 TO 40 FEET"
+  ],
+  [
+   "chipping",
+   "UP AND DOWN",
+   "6 CHIPS FROM OFF THE GREEN"
+  ]
+ ],
+ "shell-core.soloHeaderView": [
+  {
+   "kind": "SOLO STAGE",
+   "step": "STAGE",
+   "stage": "LAGOON",
+   "par": 3,
+   "strokes": 1,
+   "shot": 2,
+   "total": null,
+   "player": "PLAYER 1"
+  },
+  {
+   "kind": "SOLO STAGE",
+   "step": "STAGE",
+   "stage": "LAGOON",
+   "par": 3,
+   "strokes": 2,
+   "shot": 3,
+   "total": null,
+   "player": "PLAYER 1"
+  }
+ ],
+ "connect.shotText": [
+  {
+   "headline": "WE SEE YOU: 142 MPH",
+   "stats": [
+    {
+     "label": "BALL SPEED",
+     "value": "142.4",
+     "unit": "MPH"
+    },
+    {
+     "label": "LAUNCH",
+     "value": "12.4",
+     "unit": "DEG UP"
+    },
+    {
+     "label": "DIRECTION",
+     "value": "1.2",
+     "unit": "DEG L"
+    },
+    {
+     "label": "SPIN",
+     "value": "2840",
+     "unit": "RPM"
+    }
+   ],
+   "issues": []
+  },
+  {
+   "headline": "WE SEE YOU: -- MPH",
+   "stats": [
+    {
+     "label": "BALL SPEED",
+     "value": "--",
+     "unit": "MPH"
+    },
+    {
+     "label": "LAUNCH",
+     "value": "--",
+     "unit": "DEG UP"
+    },
+    {
+     "label": "DIRECTION",
+     "value": "--",
+     "unit": "DEG"
+    },
+    {
+     "label": "SPIN",
+     "value": "--",
+     "unit": "RPM"
+    }
+   ],
+   "issues": []
+  }
+ ],
+ "yardages.aimWords": [
+  {
+   "yd": 0,
+   "side": "",
+   "text": "On the pin"
+  },
+  {
+   "yd": 6,
+   "side": "R",
+   "text": "6 yd R"
+  },
+  {
+   "yd": 19,
+   "side": "L",
+   "text": "19 yd L"
+  }
+ ],
+ "yardages.hazardText": [
+  "132–152",
+  "210+"
+ ],
+ "see-over.markerText": [
+  "PIN 142 YD · +14 FT ↑",
+  "PIN 220 YD · −39 FT ↓",
+  "LANDING 96 YD · LEVEL"
+ ],
+ "gadget-core.summary": [
+  [
+   {
+    "kind": "breakable",
+    "label": "Wall",
+    "short": "SMASH",
+    "color": "#ff8a3c",
+    "count": 2,
+    "note": "150 mph"
+   },
+   {
+    "kind": "ring",
+    "label": "Boost ring",
+    "short": "BOOST",
+    "color": "#ffb21f",
+    "count": 1,
+    "note": ""
+   },
+   {
+    "kind": "zone",
+    "label": "Multiplier",
+    "short": "MULTI",
+    "color": "#7dff5a",
+    "count": 1,
+    "note": "x3"
+   }
+  ],
+  "2 Walls 150 mph · Boost ring · Multiplier x3"
+ ],
+ "arcade.calloutOf": [
+  null,
+  null
+ ],
+ "arcade.recordOf": [
+  {
+   "label": "LONGEST DRIVE",
+   "value": "287.4"
+  },
+  {
+   "label": "CLOSEST",
+   "value": ""
+  }
+ ]
+}

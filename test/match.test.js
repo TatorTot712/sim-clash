@@ -152,7 +152,7 @@ test('formats, tiers, ranks, the tour and the catalogue', () => {
   ]);
   assert.equal(formatFor('BO3').id, 'bo3');
   assert.equal(formatFor(undefined, 9).id, 'bo9', 'the old holes option still names a format');
-  assert.equal(formatFor('bo5'), null);
+  assert.equal(formatFor('bo5').id, 'bo5', 'v5:rival the bosses of the rival ladder play a best of five (kept out of MATCH_FORMATS)');
   assert.deepEqual(MATCH_TIERS.map((t) => [t.label, t.entryFee, t.trophies]), [['Rookie', 50, 20], ['Amateur', 200, 25], ['Pro', 1000, 30], ['Master', 5000, 35]]);
   assert.equal(tierFor('PRO').id, 'pro');
   assert.equal(tierFor('tour'), null);
@@ -489,7 +489,9 @@ test('must-hole made: the hole is tied; both in with different scores: the lower
   assert.equal(t.state.lastResult.reason, 'tied');
   assert.deepEqual(t.state.lastResult.scores, { p1: 3, p2: 3 });
   // both in, 3 against 4: 'score'. (p1's first putt stops inside the gimme: conceded, one more.)
+  // The round's gimme is 3 ft by default (v6); this hole is played with the old 8 ft one, which the putt was written for.
   const { match: m2, g: g2 } = start();
+  g2.settings = { ...g2.settings, gimmeFt: 8 };
   toPlay(m2, g2);
   for (const launch of [DRIVER, DRIVER_SOFT, I7, I7]) hit(m2, g2, launch);
   hit(m2, g2, PUTT(11));                       // p2 in for 3

@@ -68,7 +68,7 @@ for (const need of [
   'public/arcade/arcade.js', 'public/arcade/match.js', 'public/arcade/audio.js',
   // the game's shell and the modes of the second release: party play, Bullseye, the
   // trick-shot duel, replays and highlights (docs/modes.md), each with its server half
-  'public/arcade/shell.js', 'public/arcade/shell-core.js', 'public/arcade/connect.js',
+  'public/arcade/shell.js', 'public/arcade/shell-core.js', 'public/arcade/connect.js', 'public/units.mjs', 'lib/display-bridge.js',   // v5:units v5:display
   'public/arcade/party.js', 'public/arcade/party.css', 'public/arcade/bullseye.js', 'public/arcade/bullseye.css',
   'public/arcade/duel.js', 'public/arcade/duel.css', 'public/arcade/replay.js', 'public/arcade/replay-core.js', 'public/arcade/replay.css',
   'public/arcade/highlights.js',
@@ -84,7 +84,11 @@ for (const need of [
   'public/assets/hdri/puresky_4k.hdr',
   'node_modules/three/build/three.module.js', 'node_modules/three/examples/jsm/loaders/GLTFLoader.js', 'node_modules/pngjs/package.json',
 ]) if (!has.has(need)) bad(`missing from the archive: ${need}`);
-const onDisk = (dir, rx) => fs.readdirSync(path.join(repo, dir)).filter((f) => rx.test(f));
+// v6 files in the tree that are left out on purpose (build/electron-builder.cjs): prop models
+// nothing loads (the palm is drawn from palm-a/b/c.glb, the windmill is procedural)
+const NOT_SHIPPED = new Set(['public/arcade/props/palm.glb', 'public/arcade/props/windmill.glb']);
+for (const p of NOT_SHIPPED) if (has.has(p)) bad(`left out on purpose, but in the archive: ${p}`);
+const onDisk = (dir, rx) => fs.readdirSync(path.join(repo, dir)).filter((f) => rx.test(f) && !NOT_SHIPPED.has(`${dir}/${f}`));
 // every arcade script and stylesheet (the HUD, the match screens, the shell, the connection
 // wizard, the Foresight panel...), every model, sound and voice clip, the renderer, the server
 for (const [dir, rx] of [['public/arcade', /^(?!.*demo).*\.(js|css|json)$/], ['public/arcade/props', /\.glb$/], ['public/arcade/sfx', /\.mp3$/], ['public/arcade/voice/announcer', /\.mp3$/], ['public/render', /\.js$/], ['lib', /\.js$/]]) {
@@ -97,7 +101,7 @@ const ASSET_RX = /\.(glb|gltf|bin|ktx2|webp|png|jpg|jpeg|svg|hdr|mp3|ogg|wav|m4a
 const walkDisk = (dir) => fs.readdirSync(path.join(repo, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkDisk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
 const assetCount = {};
 for (const dir of ['public/arcade/props', 'public/arcade/env', 'public/arcade/trees', 'public/arcade/sfx', 'public/arcade/voice']) {
-  const onDiskAll = walkDisk(dir).filter((p) => ASSET_RX.test(p));
+  const onDiskAll = walkDisk(dir).filter((p) => ASSET_RX.test(p) && !NOT_SHIPPED.has(p));
   assetCount[dir] = onDiskAll.length;
   for (const p of onDiskAll) if (!has.has(p)) bad(`missing from the archive: ${p}`);
 }
@@ -125,7 +129,8 @@ for (const f of files) {
   if (/^tools\//.test(f.path) && f.path !== 'tools/uneekor-watch.js') bad(`dev-only tool in the archive: ${f.path}`);
   if (/\.md$/i.test(f.path) && !f.path.startsWith('node_modules/')) bad(`doc in the archive: ${f.path}`);
   if (/(^|\/)\.env/.test(f.path)) bad(`an env file in the archive: ${f.path}`);
-  if (/demo\.html$/.test(f.path)) bad(`a demo page in the archive: ${f.path}`);
+  // the one page the game has is public/index.html: any other is a developer page (a demo, the golfer lab)
+  if (/\.html?$/i.test(f.path) && /^public\//.test(f.path) && f.path !== 'public/index.html') bad(`a developer page in the archive: ${f.path}`);
 }
 const deps = [...new Set(under('node_modules').map((f) => f.path.split('/')[1]))].sort();
 

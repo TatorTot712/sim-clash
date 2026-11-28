@@ -52,7 +52,7 @@
   <div class="wrap">
     <p class="kicker">How to play</p>
     <h1>Two players. One bay.</h1>
-    <p class="lead">You take turns at the same simulator. The game calls each player up, plays the shot you really hit, and ends every hole the moment it is decided. Here is everything it does.</p>
+    <p class="lead">You take turns at the same simulator. The game calls each player up, plays the shot you really hit, and ends every hole the moment it is decided. On your own, the <a href="#rivals">Rivals</a> take the other turn. Here is everything it does.</p>
   </div>
 </section>
 
@@ -62,9 +62,11 @@
     <ol>
       <li><a href="#start">Starting a match</a></li>
       <li><a href="#formats">Formats</a></li>
+      <li><a href="#rivals">Rivals (one player)</a></li>
       <li><a href="#rules">The rules</a></li>
       <li><a href="#putting">Putting</a></li>
       <li><a href="#menu">The match menu</a></li>
+      <li><a href="#screen">The play screen</a></li>
       <li><a href="#drop">Drops and views</a></li>
       <li><a href="#balls">Balls and tricks</a></li>
       <li><a href="#rocket">Rocket holes</a></li>
@@ -133,6 +135,41 @@
       <p>Matches are friendly: there are no stakes. Trophies move you up the ranks (Rookie, Amateur, Pro, Expert, Master, Legend). None of it is real money and nothing can be bought.</p>
     </section>
 
+    <section id="rivals">
+      <h2>Rivals: one player against the computer</h2>
+      <p>Main menu, <strong>RIVALS</strong> (or <strong>1 PLAYER: PLAY THE RIVALS</strong> in the Versus lobby). Twelve computer-controlled characters stand on a ladder, level 1 to 12. Beat one and the next opens; any rival you have reached can be played again.</p>
+      <figure class="shot">
+        <img src="assets/shots/rivals-ladder-640.webp" srcset="assets/shots/rivals-ladder-640.webp 640w, assets/shots/rivals-ladder-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 820px" width="1280" height="720" loading="lazy" decoding="async" alt="The RIVALS screen: PLAYING AS Alex, HELP off, TRASH TALK on, and twelve cards. Four rivals are beaten with their stars, Prudence Pinn at level 5 is next and picked, and levels 6 to 12 are locked; the bottom panel shows her line, her style, best of 3, and FIRST WIN: 400 COINS.">
+        <figcaption>The ladder. A locked rival shows only its level, and BOSS on levels 4, 8 and 12.</figcaption>
+      </figure>
+      <h3>How a match against a rival goes</h3>
+      <ul>
+        <li><strong>The rival's own match:</strong> a best of three (first to two holes) on its own stages, its home stage first. The bosses on levels 4, 8 and 12 play a best of five. A tied hole goes to sudden death, power-ups are a loadout, putting is Assisted. There are no stakes.</li>
+        <li><strong>The same game as yours.</strong> A rival's turn produces launch numbers that go down the path a launch monitor's shot takes: the same physics, wind, hazards, gadgets, power-ups and scoring. It weighs its options by imagining each shot many times through the game's own shot code, then swings with its own scatter and mishits. It never knows a result in advance and nothing is fudged. One difference: it putts at the real cup, with no putting help.</li>
+        <li><strong>A style you can see.</strong> The long, wild hitter whose ball often finds trouble; the plodder who aims away from the flag and round the water; the gambler who goes straight over it; the weathervane who aims off into a crosswind; the green reader who hardly misses a putt; the collector who plays plain balls until the hole that can end the match; the hustler whose trick is on you before your first tee shot.</li>
+        <li><strong>On its turn</strong> the rival stands over its ball as a 3D figure with a club, settles, looks down the line, swings and holds its finish, each in its own manner, while the camera watches from close behind. Its plate at the bottom left says what it is doing: THINKING, then LINING UP with the club and the aim. <kbd>Space</kbd> or SKIP shortens the waits, never the swing.</li>
+        <li><strong>Your launch monitor during its turn.</strong> A real swing that arrives while the rival is up is not counted, and the screen says so.</li>
+      </ul>
+      <figure class="shot">
+        <img src="assets/shots/rival-talk-640.webp" srcset="assets/shots/rival-talk-640.webp 640w, assets/shots/rival-talk-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 820px" width="1280" height="720" loading="lazy" decoding="async" alt="Sakura Garden, hole 2, Prudence Pinn up with the match at 0 to 1: she stands at her ball under cherry blossom and a red gate, the scoreboard across the top, and beside her plate a speech bubble reads: The last hole. I shall play it like the first.">
+        <figcaption>Match point on Sakura Garden. The scoreboard, the rival and the shot; the line beside her face is her trash talk.</figcaption>
+      </figure>
+      <h3>Trash talk</h3>
+      <p>While you play, the rival is a small face at the left of the screen. It watches your swing and has something to say about the big moments (a great shot, a duff, water, a holed or a missed short putt, a change of lead), in a bubble and in its own recorded voice. Every line is clean, and about your golf, never about you. A line is never said twice in a match. <strong>TRASH TALK: OFF</strong> on the RIVALS screen hides the bubble and plays no voice; the face stays. The announcer and a rival never talk over each other.</p>
+      <h3>Stars and coins</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Stars</th><th>For</th></tr></thead>
+        <tbody>
+          <tr><td>★</td><td class="wrapok">Beating the rival</td></tr>
+          <tr><td>★★</td><td class="wrapok">Beating them by two holes or more</td></tr>
+          <tr><td>★★★</td><td class="wrapok">Beating them by two or more without losing a hole, with HELP off</td></tr>
+        </tbody>
+      </table></div>
+      <p>The first win over a rival pays its coins, from 200 at level 1 to 1,500 for the last boss; later wins pay nothing. The ladder is kept per player, so each person in the house climbs their own. HELP, the handicap, can be set on the RIVALS screen. Rivals have no profile and are in no record: the ladder is yours.</p>
+      <p>A rival can also take a seat in <a href="#more">Party</a>: slots 2 to 4 offer the rivals you have opened. A game with a rival in it pays nobody and does not count on the ladder.</p>
+      <p class="muted">Honest note: Rivals has not yet been played on a real bay. Every skill number is an estimate, tuned by playing the rivals against each other in tests.</p>
+    </section>
+
     <section id="rules">
       <h2>The rules</h2>
       <h3>Who plays</h3>
@@ -159,9 +196,11 @@
           <tr><td><b>Real</b></td><td class="wrapok">your own stroke, at the real cup</td><td></td></tr>
         </tbody>
       </table></div>
-      <p>A putt outside the window is a miss that finishes close, and a putt struck at three times the right pace never drops. <strong>Tap-ins given</strong> (off, 3, 5 or 8 feet; 8 by default) picks up a ball that close. On Assisted a must-make putt can be missed: an average putter holes about 4 in 10 from 30 feet.</p>
+      <p>A putt outside the window is a miss that finishes close, and a putt struck at three times the right pace never drops. <strong>Tap-ins given</strong> (off, 3, 5 or 8 feet; 3 by default) holes a ball that close for one stroke, and you see it roll on into the cup and drop. On Assisted a must-make putt can be missed: an average putter holes about 4 in 10 from 30 feet.</p>
       <h3>Hazards and bad shots</h3>
       <p>Water or out of bounds costs a stroke and a drop, never a lost ball. (An option makes a hazard lose the hole outright, if you like it brutal.) Full shots get a little forgiveness too: your slice is still your slice, but smaller.</p>
+      <h3>Hard ground and solid scenery</h3>
+      <p>Rock, stone, cart path, wood and metal play hard: a high, lively bounce that loses little along the surface and does not bite, so a ball off a rock face can kick a long way. The steep ground a stage draws as rock plays as rock, and the hard set pieces (spires, statues, temples, castles, huts, boats, a bridge's deck, the stands) are solid: a ball comes off them instead of flying through. A waterfall is not a wall: a ball goes into the falling water and drops out of it. A ball that comes to rest on rock is played as from the rough. Not yet played on a real bay.</p>
       <h3>Conceding</h3>
       <p>Either player can concede at any time with the CONCEDE tab under the header. There are no mulligans in a match; use <a href="#menu">undo</a> for a shot that should not have counted.</p>
     </section>
@@ -193,13 +232,29 @@
       <p>Stuck behind a cliff, in the trees or in deep rough? When the ball is at rest and it is your swing, a <strong>DROP ON THE LINE</strong> button appears at the left: the ball goes back onto fairway or tee turf on the hole's line of play, no nearer the hole. A marker on the ground shows where.</p>
       <ul>
         <li>It costs <strong>one stroke</strong>: press the button (or <kbd>R</kbd>) once to arm it, again to take it.</li>
-        <li>When the game judges the lie <strong>dead</strong> (no realistic swing gets out of it), the button turns green and reads <strong>FREE DROP</strong>: one press, no penalty.</li>
+        <li>When the game judges the lie <strong>dead</strong> (no realistic swing gets out of it), the button turns green and reads <strong>FREE DROP</strong>: one press, no penalty. A beat after it is offered the game takes it for you (STUCK HERE: MOVING YOU TO THE GREEN SPOT · NO PENALTY), once per lie; take it back and it is offered as before. A drop that costs a stroke is never taken for you.</li>
         <li>There is none on the green, on the tee before the first swing, or in a sudden death.</li>
         <li>In a match it is also in the match menu for the player who is up. The stroke counts like any other, so a drop can hit the stroke cap or lose a knockout, and Undo takes a drop back like a swing.</li>
       </ul>
       <h3 id="views">Seeing where you are hitting (key V)</h3>
       <p>The stages are steep and full of scenery, so the camera behind the ball works to show you the target. It rises to look over ground that is in the way. Anything standing between the camera and the ball, or over the first part of the line, is drawn see-through until the shot is away: trees, statues, buildings.</p>
       <p>When the green is over a ridge or far below, <strong>VIEW FROM ABOVE</strong> (the button at the top left, or <kbd>V</kbd>) flies the camera up to a high view of the way from the ball to the pin; press again to come back down. Holding <kbd>V</kbd> is a peek: up while it is held, down on release. When nothing behind the ball can see the target, the camera goes up by itself and the button says so. A ball struck while the camera is up is followed from wherever the camera is: it never delays a swing.</p>
+    </section>
+
+    <section id="screen">
+      <h2>The play screen</h2>
+      <p>On your turn the screen keeps the course and the ball, and a few things in fixed places. What the turn does not need is left off.</p>
+      <figure class="shot">
+        <img src="assets/shots/play-clean-640.webp" srcset="assets/shots/play-clean-640.webp 640w, assets/shots/play-clean-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 820px" width="1280" height="720" loading="lazy" decoding="async" alt="Alex on the tee at Frostbite Ridge against Prudence Pinn: the scoreboard at the top, a small aim map at the top right with the carry and where the ball ends up, the ball dock in the middle at the bottom, and along the bottom the club, a slim strip with 333 yards to the pin, plays like 313, lie tee, and the aim with AUTO. The rival's face sits small at the bottom left.">
+        <figcaption>A tee shot against a rival. The face at the bottom left is the rival, watching.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Top left:</strong> VIEW FROM ABOVE as an arrow button (<kbd>V</kbd>); in solo play also the stage and the wind.</li>
+        <li><strong>Top right:</strong> the launch monitor's light, and a small aim map: where this club lands, the aim, the carry and where the ball ends up. A click on the map puts a mark on the aim line, and the shot card reads its distance as TO AIM MARK.</li>
+        <li><strong>Bottom row:</strong> the club (click it for the bag), the shot strip (to the pin, what it plays like, the lie), the aim (left, right, AUTO) and, with no launch monitor, TEST SWING.</li>
+        <li><strong>Just above it:</strong> the drop prompt on the left, the ball dock in the middle, the replay chip on the right.</li>
+      </ul>
+      <p>While the ball flies only the scoreboard, the ball, its trail and the shot's own labels stay. <kbd>D</kbd> brings every detail back: the full planner with its side view, the full shot card (why it plays that way, the gadgets on your line, the elevation), the aim slider and the last shot's numbers.</p>
     </section>
 
     <section id="balls">
@@ -216,7 +271,7 @@
       <li class="ball" style="--c:#ff5a1f">
         <span class="em" aria-hidden="true"><span>🚀</span></span>
         <h3>Rocket <span class="rar epic">epic</span></h3>
-        <p>Strap a booster to it. A normal drive flies 500 yards.</p>
+        <p>Strap a booster to it. Twice your drive, more on a gentle swing.</p>
       </li>
       <li class="ball" style="--c:#ffb300">
         <span class="em" aria-hidden="true"><span>🍯</span></span>
@@ -226,7 +281,7 @@
       <li class="ball" style="--c:#e53935">
         <span class="em" aria-hidden="true"><span>🧲</span></span>
         <h3>Magnet <span class="rar rare">rare</span></h3>
-        <p>The cup is three yards wide. Get it close and it drops.</p>
+        <p>A giant cup. Roll it close and it drops.</p>
       </li>
       <li class="ball" style="--c:#7fe3ff">
         <span class="em" aria-hidden="true"><span>🌪️</span></span>
@@ -241,7 +296,7 @@
       <li class="ball" style="--c:#c9d4ff">
         <span class="em" aria-hidden="true"><span>🌙</span></span>
         <h3>Moonball <span class="rar common">common</span></h3>
-        <p>Into orbit, down like a feather.</p>
+        <p>Sky high and down steep. About as far as a plain ball.</p>
       </li>
       <li class="ball" style="--c:#ff8a3d">
         <span class="em" aria-hidden="true"><span>🏀</span></span>
@@ -251,7 +306,7 @@
       <li class="ball" style="--c:#ff3d00">
         <span class="em" aria-hidden="true"><span>🔥</span></span>
         <h3>Fireball <span class="rar epic">epic</span></h3>
-        <p>Leaves hot and low, lands running. A hundred yards of roll.</p>
+        <p>Leaves hot, flies a third farther and lands running.</p>
       </li>
       <li class="ball" style="--c:#b8f4ff">
         <span class="em" aria-hidden="true"><span>👻</span></span>
@@ -266,7 +321,7 @@
       <li class="ball" style="--c:#9b5cff">
         <span class="em" aria-hidden="true"><span>🪀</span></span>
         <h3>Yo-Yo <span class="rar rare">rare</span></h3>
-        <p>Lands, bites, and rips back twenty yards. Fly it past the pin.</p>
+        <p>Lands, bites, and rolls straight back. Fly it past the pin.</p>
       </li>
       <li class="ball" style="--c:#39ff88">
         <span class="em" aria-hidden="true"><span>🛰️</span></span>
@@ -314,8 +369,9 @@
 
     <section id="rocket">
       <h2>Rocket holes</h2>
-      <p>Sky Fortress (par 3, 427 yards, 50 m up), Dragon's Spine (par 4, 604 yards) and Summit Express (par 5, 700 yards, 70 m up) cannot be played with a plain ball. On these stages every player's tee shot is a <strong>free Rocket ball</strong>: no charge, and a ball you armed yourself is kept for a later shot. A Rocket turns a normal drive into roughly a 500-yard one.</p>
+      <p>Sky Fortress (par 3, 427 yards, 50 m up), Dragon's Spine (par 4, 604 yards) and Summit Express (par 5, 700 yards, 70 m up) cannot be played with a plain ball. On these stages every player's tee shot is a <strong>free Rocket ball</strong>: no charge, and a ball you armed yourself is kept for a later shot. A Rocket flies two to two and a half times your drive.</p>
       <p>Rocket holes come up in a quick match (pick one, or Random) and in a shuffled series. The Clash Tour proper is stages 1 to 9.</p>
+      <p>Every tour stage has a Rocket route too. On Pharaoh's Gate and Frostbite Ridge the wall behind the Upper Court and the headwall behind the Glacier Cirque are sheer, so a long Rocket comes off them downward and stays up there. In the game's own test of 480 Rocket swings a hole, 92 % finished on the Upper Court or the city roof (it was 40 %), and Frostbite Ridge held every straight Rocket from 128 mph of ball speed up. A slower one still drops into the hollow behind the green. Not yet played on a real bay.</p>
       <figure class="shot">
         <img src="assets/stages/sky-fortress-640.webp" srcset="assets/stages/sky-fortress-640.webp 640w, assets/stages/sky-fortress-960.webp 960w" sizes="(max-width: 900px) 92vw, 820px" width="960" height="540" loading="lazy" decoding="async" alt="Sky Fortress at sunset: a causeway across a canyon lake to a butte with a castle green on top, mesas all round.">
         <figcaption>Sky Fortress: 427 yards and fifty metres up. Bring a Rocket.</figcaption>
@@ -388,7 +444,8 @@
       </ul>
       <p>The tee is played in the order of the last hole's scores, best first; after that whoever is farthest from the hole plays. Power-ups, tricks, undo and the stray-ball guard work as in a match.</p>
       <h3 id="help">Handicaps: HELP</h3>
-      <p>In the Versus and Party lobbies each player has a HELP switch: <b>1</b> gives that player Easy putting and one more power-up charge, <b>2</b> adds a forward tee 20 % of the hole closer, <b>3</b> a forward tee 35 % closer and a second extra charge. The lobby suggests a level from the players' records; nothing is applied until you press it. Holes that are all carry have no forward tee.</p>
+      <p>In the Versus and Party lobbies, and on the RIVALS screen, each player has a HELP switch: <b>1</b> gives that player Easy putting and one more power-up charge, <b>2</b> adds a forward tee 20 % of the hole closer, <b>3</b> a forward tee 35 % closer and a second extra charge. The lobby suggests a level from the players' records; nothing is applied until you press it. Holes that are all carry have no forward tee.</p>
+      <p>Each level also helps a full swing: a slow ball is lengthened (up to +20 %, +35 % or +50 %, fading to nothing for a fast one, so a harder swing always goes farther), a topped ball is lifted to a launch that flies, and every shot starts straighter. The help fades out between 120 and 60 yards from the pin, and a putt gets none of it. The shot card shows the launch monitor's own numbers with a tag such as HELP +35 %. A helped drive does not count for the longest drive or an ABSOLUTE BOMB; its points, coins and strokes count as played.</p>
       <h3>Bullseye (1 to 4 players)</h3>
       <p>Main menu, <strong>BULLSEYE</strong>. Darts with a golf ball on an arena: every ball from the tee, scored by the ring it stops in (50 for the bullseye, down to 5 at the edge; water is a miss). <strong>High score</strong> is three, five or seven rounds of three balls, and scoring with every ball of a turn multiplies them (double, then treble). <strong>Countdown</strong> starts on 100, 200 or 300 and must finish on exactly zero. No power-up balls.</p>
       <h3>Trick Shot Duel (2 players)</h3>
@@ -426,7 +483,10 @@
           <tr><td>Shot camera</td><td class="wrapok">Ball cam, Follow, TV</td><td class="wrapok">How a shot is filmed. See <a href="#camera">Camera and sound</a>.</td></tr>
           <tr><td>Putting</td><td class="wrapok">Easy, Assisted, Real</td><td class="wrapok">Easy: the game reads the putt for you. Real: your stroke, untouched.</td></tr>
           <tr><td>Straighter shots</td><td class="wrapok">Off, A little, Normal, Full</td><td class="wrapok">How much a miss is pulled back toward the line.</td></tr>
-          <tr><td>Tap-ins given</td><td class="wrapok">Off, 3 ft, 5 ft, 8 ft</td><td class="wrapok">A ball this close is holed for you, for one stroke.</td></tr>
+          <tr><td>Tap-ins given</td><td class="wrapok">Off, 3 ft, 5 ft, 8 ft</td><td class="wrapok">A ball this close is holed for you, for one stroke, and rolls in on screen. 3 ft by default.</td></tr>
+          <tr><td>Units</td><td class="wrapok">Yards, Metres</td><td class="wrapok">Also the <b>UNITS</b> switch on the main menu (<kbd>U</kbd>). How distances, heights, ball speed and wind are written on screen. Only the text changes; the game's own numbers stay in yards, feet and mph.</td></tr>
+          <tr><td>Display</td><td class="wrapok">Each connected screen</td><td class="wrapok">Which screen the game is on (the desktop app). <kbd>Shift</kbd>+<kbd>F11</kbd> moves it to the next one.</td></tr>
+          <tr><td>Check for updates</td><td class="wrapok">On, Off</td><td class="wrapok">On: once a day the game asks GitHub whether a newer version is out and says so on the title screen. Nothing about you or your play is sent.</td></tr>
           <tr><td>Graphics</td><td class="wrapok">Auto, Ultra, High, Low</td><td class="wrapok">Auto lowers the detail by itself to keep the frame rate.</td></tr>
           <tr><td>World life</td><td class="wrapok">Full, Calm, Off</td><td class="wrapok">The boats, birds, weather and the world's reactions to a shot. Calm keeps the slow and the far; Off draws none of it.</td></tr>
           <tr><td>World clock</td><td class="wrapok">Off, On</td><td class="wrapok">In a long match every hole is played a little later in the day. Off by default.</td></tr>
@@ -452,7 +512,8 @@
           <tr><td><kbd>T</kbd></td><td class="wrapok">Test swing: the list of swings, to play a shot without a launch monitor; <kbd>1</kbd> to <kbd>6</kbd> pick one while it is open</td></tr>
           <tr><td><kbd>V</kbd></td><td class="wrapok">View from above (tap: up or back down; hold: a peek)</td></tr>
           <tr><td><kbd>F</kbd></td><td class="wrapok">Fly over the hole, tee to green</td></tr>
-          <tr><td><kbd>D</kbd></td><td class="wrapok">Show or hide the shot data panels</td></tr>
+          <tr><td><kbd>D</kbd></td><td class="wrapok">Show or hide the full panels: the last shot's numbers, the club card, the full shot card and the full planner</td></tr>
+          <tr><td><kbd>Space</kbd></td><td class="wrapok">Skip a rival's wait (never its swing)</td></tr>
           <tr><td><kbd>P</kbd></td><td class="wrapok">Play the replay that is on offer (solo play)</td></tr>
           <tr><td><kbd>S</kbd></td><td class="wrapok">Sound on / off</td></tr>
           <tr><td><kbd>Esc</kbd></td><td class="wrapok">The match menu, or the pause menu in solo and practice; in the menus, one step back</td></tr>
@@ -460,6 +521,7 @@
           <tr><td><kbd>U</kbd> / <kbd>C</kbd></td><td class="wrapok">Undo / count a stray ball, while the prompt is up in a match</td></tr>
           <tr><td><kbd>U</kbd></td><td class="wrapok">Unlimited balls on / off (outside a match)</td></tr>
           <tr><td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td class="wrapok">Full screen on / off</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>F11</kbd></td><td class="wrapok">Move the game to the next display (the desktop app)</td></tr>
           <tr><td>Any key, or a click</td><td class="wrapok">Skip an intro screen</td></tr>
         </tbody>
       </table></div>
@@ -473,7 +535,7 @@
         <li><strong>Follow the ball</strong>: the simulator-style follow camera.</li>
         <li><strong>TV</strong>: covers the shot from the tee and from the landing area.</li>
       </ul>
-      <p>Time slows only when the ball comes by the pin; the landing always plays at full speed. After a shot in a match the picture stays on that ball for two seconds (longer for an epic one) before it cuts to the next player.</p>
+      <p>Time slows only when the ball comes by the pin, never at the strike; the landing always plays at full speed. After a shot in a match the picture stays on that ball for two seconds (longer for an epic one) before it cuts to the next player.</p>
       <p><kbd>S</kbd> switches all the game's sound on or off, and it remembers; Settings has the volume and an announcer switch. Nothing loops and nothing counts down: there is no shot clock, and nobody is hurried over a real ball.</p>
       <figure class="shot">
         <img src="assets/shots/dome-960.webp" srcset="assets/shots/dome-960.webp 960w, assets/shots/dome-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 820px" width="1440" height="810" loading="lazy" decoding="async" alt="A stand in Thunder Dome, close up: hundreds of individual spectators on their feet with their arms up and flags waving, under an LED ribbon reading SUDDEN DEATH.">

@@ -19,6 +19,7 @@
 // wall, a taken coin or a fired geyser is the picture of an event the shot already carries.
 // The idle motion runs off the one `time` update() is given; no frame allocates.
 import * as THREE from 'three';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   GADGET_LOOK, gadgetTimeline, warpWindows, ballHiddenAt, geyserWindows, geyserState,
@@ -196,9 +197,9 @@ function wallTexture(style, mph, aspect) {
   x.strokeStyle = P.glow; x.lineWidth = 8; x.strokeRect((W - pw) / 2 + 4, (H - ph) / 2 + 4, pw - 8, ph - 8);
   x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = '900 122px "Arial Black", Impact, system-ui, sans-serif';
-  x.fillText(String(Math.round(mph)), W / 2, H / 2 - 14);
+  x.fillText(String(Math.round(U.mph(mph))), W / 2, H / 2 - 14);   // v5:units painted when the stage is built: a switch shows on the next stage
   x.fillStyle = P.glow; x.font = '900 38px "Arial Black", Impact, system-ui, sans-serif';
-  x.fillText('MPH', W / 2, H / 2 + 62);
+  x.fillText(U.mphWord(true), W / 2, H / 2 + 62);
   return tex(c);
 }
 // the plate alone, as a glow map: the number shines, the bricks do not
@@ -210,9 +211,9 @@ function wallGlowTexture(mph, aspect, glow) {
   x.strokeStyle = glow; x.lineWidth = 8; x.strokeRect((W - pw) / 2 + 4, (H - ph) / 2 + 4, pw - 8, ph - 8);
   x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = '900 122px "Arial Black", Impact, system-ui, sans-serif';
-  x.fillText(String(Math.round(mph)), W / 2, H / 2 - 14);
+  x.fillText(String(Math.round(U.mph(mph))), W / 2, H / 2 - 14);   // v5:units painted when the stage is built: a switch shows on the next stage
   x.fillStyle = glow; x.font = '900 38px "Arial Black", Impact, system-ui, sans-serif';
-  x.fillText('MPH', W / 2, H / 2 + 62);
+  x.fillText(U.mphWord(true), W / 2, H / 2 + 62);
   return tex(c);
 }
 function stripeTexture(a, b, n = 6) {
@@ -743,8 +744,8 @@ export class GadgetLayer {
           const [w, h] = g.size, thick = style === 'ice-wall' ? 1 : 1.5;
           const wallBase = Number.isFinite(g.z) ? g.z : ground;   // a wall may hang in the air (z: its foot)
           const o = stand(g.x, g.y, wallBase, g.heading);
-          const map = this._t(`wall:${style}:${g.breakMph}:${(w / h).toFixed(1)}`, () => wallTexture(style, g.breakMph, w / h));
-          const glow = this._t(`wallglow:${style}:${g.breakMph}:${(w / h).toFixed(1)}`, () => wallGlowTexture(g.breakMph, w / h, P.glow));
+          const map = this._t(`wall:${style}:${g.breakMph}:${U.getUnits()}:${(w / h).toFixed(1)}`, () => wallTexture(style, g.breakMph, w / h));
+          const glow = this._t(`wallglow:${style}:${g.breakMph}:${U.getUnits()}:${(w / h).toFixed(1)}`, () => wallGlowTexture(g.breakMph, w / h, P.glow));
           rec.wallMat = this._own(new THREE.MeshStandardMaterial({
             color: 0xffffff, map, emissive: new THREE.Color(0xffffff), emissiveMap: glow, emissiveIntensity: 1.3,
             roughness: style === 'ice-wall' ? 0.12 : 0.85, metalness: style === 'ice-wall' ? 0.2 : 0,
@@ -784,7 +785,7 @@ export class GadgetLayer {
             rec.sway = o;
           } else {
             // crates (and anything else round): a stack with the number on it
-            const map = this._t(`crate:${style}:${g.breakMph}`, () => wallTexture(style === 'ice-wall' ? 'ice-wall' : 'crate', g.breakMph, 1));
+            const map = this._t(`crate:${style}:${g.breakMph}:${U.getUnits()}`, () => wallTexture(style === 'ice-wall' ? 'ice-wall' : 'crate', g.breakMph, 1));
             const m = this._own(new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughness: 0.8 }));
             const side = r * 1.5;
             o.add(this._mesh(this._geo(new THREE.BoxGeometry(side, h * 0.62, side).translate(0, h * 0.31, 0)), m, { shadow: true }));

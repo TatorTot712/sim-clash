@@ -146,6 +146,10 @@ const props = [];
 for (const [off, step, lo, hi, y0] of [[56, 44, 38, 72, 30], [104, 52, 80, 140, 10], [158, 64, 130, 230, 40]]) {
   for (let y = y0; y <= 470; y += step) props.push(P('skyscraper', routeX(y) + off + 8 * (rnd() - 0.5), y + 10 * (rnd() - 0.5), Math.round(lo + (hi - lo) * rnd()), Math.round(rnd() * 3) * 30));
 }
+// (hard: the towers are solid. The fourth of the near row stood square in the line from the
+// terrace behind it to the flag, so every swing at the flag from there stopped dead in it:
+// it stands 26 m further up the Boulevard, where the terrace has a way out.)
+{ const t = props[3]; if (t && t.kind === 'skyscraper') t.y = Math.round((t.y + 26) * 100) / 100; }
 // ... two rows on the far quay, west of the harbour ...
 for (const [x0, step, lo, hi, y0] of [[-236, 46, 44, 90, 110], [-282, 58, 100, 190, 90]]) {
   for (let y = y0; y <= 540; y += step) {
@@ -318,7 +322,8 @@ module.exports = {
     { at: [76, 232], kind: 'bunker', what: 'the bunker right of the drive' },
     { at: [-80, 447], kind: 'bunker', what: 'the bunker back right of the green' },
     { at: [-10, 100], kind: 'rough', what: 'the street between the tee and the canal' },
-    { at: [-52, 360], kind: 'rough', what: 'the fan zone' },
+    { at: [-52, 369], kind: 'rough', what: 'the fan zone' },
+    { at: [-52, 360], kind: 'stone', what: 'the fan zone fountain (a solid: a ball comes off it)' },
     { at: [-110, 406], kind: 'rough', what: 'the bank between the moat and the green' },
     { at: [-110, 480], kind: 'rough', what: 'the stand behind the green' },
     { at: [90, 150], kind: 'rough', what: 'a wide miss right is still in play' },

@@ -163,8 +163,9 @@ test('a wall 60 m high 150 m ahead: the target on top is reported not visible, t
   // the marker for it: off the top of the frame or on it, never lost; and it says how far and how high
   const T = onGround(WALL, target), m = pinToFrame(at(p, T), 1920, 1080);
   assert.ok(m.x >= 90 && m.x <= 1830 && m.y >= 84 && m.y <= 960);
-  assert.equal(markerText('PIN', 130, 50.2), 'PIN 142 YD · +50 M ↑');
-  assert.equal(markerText('TARGET', 91.44, -12.4), 'TARGET 100 YD · −12 M ↓');
+  assert.equal(markerText('PIN', 130, 50.2), 'PIN 142 YD · +165 FT ↑', 'the height in feet when distances are in yards');
+  assert.equal(markerText('TARGET', 91.44, -12.4), 'TARGET 100 YD · −41 FT ↓');
+  assert.equal(markerText('TARGET', 91.44, 0.3), 'TARGET 100 YD · LEVEL');
   // the view from above sees the top of the mesa, the ball and the target both in the frame
   const a = aboveView({ ball: BALL, azDeg: 0, far: [target], groundAt: WALL });
   assert.equal(a.visible, true);
@@ -390,5 +391,33 @@ test('the modelled tree field answers the pass-through as the classic one does',
   ]) {
     assert.ok(classic.includes(rule), `trees.js no longer has: ${rule}`);
     assert.ok(models.includes(rule), `tree-models.js has drifted from trees.js: ${rule}`);
+  }
+});
+
+// v6:walls a ball at the foot of a sheer wall that is BEHIND it: no pose stands in or on the wall
+import { roomBehind } from '../public/render/see-over.js';
+test('a wall behind the ball: the camera stands in front of it, and still sees the ball', () => {
+  // a shelf at 34 m; a sheer wall 70 m high whose foot is at y = 100 (4 m of ramp); the green far below at y < 0
+  const wall = (x, y) => (y < 0 ? 5 : 34 + 70 * Math.min(1, Math.max(0, (y - 100) / 4)));
+  const open = () => 34;
+  const look = [0, -1];   // looking back down the hole: the camera stands at ball + (0, d)
+  assert.equal(roomBehind({ x: 0, y: 50 }, ...look, open, 14), 14, 'open ground: the whole distance');
+  assert.equal(roomBehind({ x: 0, y: 50 }, ...look, wall, 14), 14, 'the wall is 50 m behind: the whole distance');
+  const near = roomBehind({ x: 0, y: 93 }, ...look, wall, 14);
+  assert.ok(near >= 3.5 && near <= 6, `7 m in front of the wall: ${near} m behind the ball, short of its foot`);
+  assert.ok(wall(0, 93 + near) - 34 < 0.01, 'on the shelf, not on the face');
+  assert.equal(roomBehind({ x: 0, y: 98.5 }, ...look, wall, 14), 1, 'right at the foot: on the last level step, not on the face');
+  // a hill is not a wall: 30 % of slope behind the ball leaves the camera where it was
+  assert.equal(roomBehind({ x: 0, y: 50 }, ...look, (x, y) => 34 + 0.3 * Math.max(0, y - 50), 14), 14);
+  // the poses themselves: from 7 m and from 3 m in front of the wall, aimed back down the hole
+  for (const by of [93, 97]) {
+    const ball = { x: 0, y: by }, pin = { x: 0, y: -40 };
+    const pose = seeOverPose({ ball, azDeg: 180, targets: [{ ...pin, must: true }], pin, groundAt: wall });
+    assert.ok(pose.cam.y < 100.01, `the standing pose is in front of the wall (camera at y ${pose.cam.y.toFixed(1)})`);
+    assert.ok(pose.cam.z - 34 < 40, `and not up on top of it (${(pose.cam.z - 34).toFixed(0)} m above the ball)`);
+    assert.ok(sightClear(pose.cam, { x: ball.x, y: ball.y, z: 34.1 }, wall, 0.05, 0.5), 'it sees the ball');
+    const above = aboveView({ ball, azDeg: 180, far: [pin], groundAt: wall });
+    assert.ok(above.cam.y < 100.01, `the view from above is in front of the wall too (camera at y ${above.cam.y.toFixed(1)})`);
+    assert.ok(sightClear(above.cam, { x: ball.x, y: ball.y, z: 34.1 }, wall, 0.05, 0.5), 'and sees the ball');
   }
 });

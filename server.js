@@ -33,7 +33,7 @@ const { Game, CLUB_FULL } = require('./lib/game');
 const { clubDelivery } = require('./lib/club-delivery');
 const { PRESETS, conditionsState, loadConditionsFile, saveConditionsFile } = require('./lib/conditions');
 const { createStageWind, seededRandom } = require('./lib/arcade-wind');   // v2:wind the wind rolled for every arcade hole
-const { normalizeSettings, loadSettingsFile, saveSettingsFile } = require('./lib/settings');
+const { normalizeSettings, loadSettingsFile, saveSettingsFile, firstRunSettings } = require('./lib/settings');
 const { createBag } = require('./lib/bag');
 const { createSavedShots } = require('./lib/saved-shots');
 const { createLeagues, LeagueError, initials } = require('./lib/leagues');
@@ -91,9 +91,23 @@ const CONDITIONS_FILE = path.join(DATA_DIR, 'conditions.json');
 // So do the round settings (lib/settings.js: the gimme).
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 {
-  const saved = loadSettingsFile(SETTINGS_FILE);
+  // v6:units a first run starts in the units of the PC's country (BIRDIE_COUNTRY, from main.js;
+  // not set from source or in a test: yards). A choice the player made is never touched.
+  const country = process.env.BIRDIE_COUNTRY;
+  const saved = loadSettingsFile(SETTINGS_FILE, console, { country });
   if (saved) game.settings = saved;
+  else if (country) game.settings = firstRunSettings(country);
 }
+// Whether a newer version is out (lib/update-check.js): asked of GitHub once a day at most,
+// never in tests or on a private data dir, and only ever shown on the title screen. Its
+// switch and its last answer live in DATA_DIR/update-check.json.
+const updates = require('./lib/update-check').createUpdateChecker({
+  dataDir: DATA_DIR,
+  current: require('./package.json').version,
+  owner: require('./lib/product').repo.owner,
+  repo: require('./lib/product').repo.name,
+  onChange: (s) => broadcast('update', s),
+});
 // The player's bag: per-club launch history from the launch monitor (lib/bag.js),
 // which the lineup predicts with (lib/predict.js reads game.bag).
 const bag = createBag({ dataDir: DATA_DIR });
@@ -134,7 +148,8 @@ try {
     for (const [id, rec] of Object.entries(raw)) matchLedger[id] = normalizeProfile(rec);
   }
 } catch (_) { /* no matches yet */ }
-const matchProfile = (id) => (matchLedger[id] ||= normalizeProfile(null));
+const { rivalById, isRivalId, shortName: rivalShortName } = require('./lib/rivals');   // v5:rival the computer-controlled rivals (docs/rival.md)
+const matchProfile = (id) => (isRivalId(id) ? normalizeProfile(null) /* v5:rival a rival has no profile: nothing of it is ever in the ledger */ : (matchLedger[id] ||= normalizeProfile(null)));
 const matchProfiles = (ids) => Object.fromEntries(ids.map((id) => [id, { ...matchProfile(id) }]));
 function saveMatchLedger() {
   try {
@@ -198,7 +213,7 @@ const MATCH_TIMEOUTS = {
 function matchState() {
   if (!match) return null;
   const s = match.state();
-  for (const x of s.players) x.profile = { ...matchProfile(x.id) };
+  for (const x of s.players) x.profile = x.rival ? { trophies: 0, rank: `Level ${x.rival.level}`, streak: 0, bestStreak: 0, coins: 0 } /* v5:rival a rival has no profile: its level stands where a rank would */ : { ...matchProfile(x.id) };
   return s;
 }
 // A decided match pays out, once: trophies, the record and coins to the two profiles, the
@@ -207,6 +222,7 @@ function settleMatch() {
   if (!match || match.active || matchSettled) return;
   const s = match.state();
   if (s.aborted || !s.winnerId || !s.rewards) return;
+  if (s.vsRival) return;   // v5:rival a match with a rival in a seat pays nobody and moves no record (the ladder keeps a win: lib/rival-mode.js)
   matchSettled = true;
   // v2:menu the two profiles and the escrow as they stand, in case the deciding swing is taken back
   matchPayout = { winnerId: s.winnerId, loserId: s.loserId, winner: { ...matchProfile(s.winnerId) }, loser: { ...matchProfile(s.loserId) }, escrow: matchEscrow ? { ...matchEscrow } : null, chest: [], coins: 0 };
@@ -248,9 +264,21 @@ function settleMatch() {
 // players, the HUD's wind dial and the lineup all have the same wind. The day's own
 // conditions are held aside meanwhile and come back with the next course that is not an
 // arcade stage; they are what conditions.json keeps. BIRDIE_WIND_SEED: a repeatable roll.
+// v6: with the arcade on, every hole of EVERY course gets a roll of its own the same way
+// (an Arcade Classics hole from its stage's range in the tour manifest; any other course
+// round the day's wind, the rest of the day's conditions kept); with it off, a course that
+// is not an arcade stage plays the day's conditions as they are.
 const stageWind = createStageWind({
   game,
   random: process.env.BIRDIE_WIND_SEED ? seededRandom(process.env.BIRDIE_WIND_SEED) : Math.random,
+  everyCourse: () => arcade.enabled,
+  stageRange: (id) => {
+    try {
+      const tour = JSON.parse(fs.readFileSync(MATCH_TOUR_FILE, 'utf8'));
+      const e = [...(tour.stages || []), ...(tour.tiebreaks || [])].find((s) => s && s.id === id);
+      return e && e.wind && typeof e.wind === 'object' ? e.wind : null;
+    } catch (_) { return null; }
+  },
 });
 let stageWindRolls = 0;   // v2:wind counts the rolls, so a stage load can tell whether its course came with one
 function rollStageWind() {
@@ -371,7 +399,23 @@ function matchChanged() {
   broadcast('match', st);
   broadcast('state', game.state());
   updatePlayerInfo();
+  matchSeen(st);   // v5:rival
   return st;
+}
+// v5:rival The help level a player last played with is kept with the player (the rivals'
+// store, lib/rival-store.js: <dataDir>/rivals.json), so the lobbies start from it.
+const rivalStore = () => { const md = modes.find((x) => x.id === 'rival'); return md && md._store ? md._store : null; };
+function savedHelp(ids) {
+  const store = rivalStore();
+  return store ? Object.fromEntries(ids.map((id) => [id, store.helpOf(id)]).filter(([, v]) => v > 0)) : {};
+}
+// v5:rival every change of the match is offered to the modes that follow it (the rivals: whose
+// turn it is, what the rival's box says). null: there is no match any more.
+function matchSeen(st) {
+  for (const md of modes) {
+    if (typeof md.onMatch !== 'function') continue;
+    try { md.onMatch(st); } catch (error) { console.error(`[${md.id}] onMatch: ${error.stack || error.message}`); }
+  }
 }
 // Start a match: {playerIds: [slot 1, slot 2], format, stage?, order?, tieRule?, powerups?,
 // stakes?, hazardLosesHole?} (POST /api/match/start; a rematch passes the last one's again).
@@ -379,10 +423,22 @@ function startMatch(cfg) {
   if (match && match.active) throw new MatchError('A match is in play: quit it first', 409);   // v2:menu a message the lobby can show (it offers RESUME / QUIT)
   if (game.leagueRound) throw new MatchError('Finish or leave the league round first', 409);
   const ids = Array.isArray(cfg.playerIds) ? cfg.playerIds.map(String) : [];
-  const pls = ids.map((id) => leagues.player(id));
+  // v5:rival a seat may be a rival ('rival:<id>', lib/rivals.js): it plays under its own name, with no roster entry and no profile
+  const rivalSeat = (id) => { const r = isRivalId(id) ? rivalById(id) : null; return r ? { id, name: rivalShortName(r), rival: { id: r.id, level: r.level, name: r.name, title: r.title, color: r.color } } : null; };
+  const pls = ids.map((id) => rivalSeat(id) || leagues.player(id));
+  if (pls.length && pls.every((x) => x && x.rival)) throw new MatchError('A match needs a player from the roster');
+  if (pls.some((x) => x && x.rival) && cfg.stakes) cfg = { ...cfg, stakes: null };   // (always a friendly: a rival pays no entry fee)
   const party = Boolean(partyFormatFor(cfg.format));   // v3:modes PARTY: 'skins' | 'stroke' | 'elim', two to four players
   if (party && (pls.length < 2 || pls.length > 4 || pls.some((x) => !x))) throw new MatchError('Pick two to four players from the roster');
   if (!party && (pls.length !== 2 || pls.some((x) => !x))) throw new MatchError('Pick two players from the roster');
+  // v5:rival a rival in a seat of a party: PLAYER 1 is a player, and has opened that rival on their own ladder
+  if (party && pls.some((x) => x.rival)) {
+    if (pls[0].rival) throw new MatchError('PLAYER 1 must be a player from the roster');
+    const ladder = rivalStore();
+    const top = ladder ? ladder.unlocked(pls[0].id) : 0;
+    const shut = pls.find((x) => x.rival && x.rival.level > top);
+    if (shut) throw new MatchError(`${shut.name} is locked: ${pls[0].name} has not reached level ${shut.rival.level}`, 409);
+  }
   // v3:modes help: { <playerId>: level 0 to 3 | { charges, tee, putting } } (a handicap; lib/match.js HELP_LEVELS)
   const helpOf = (id) => (cfg.help && typeof cfg.help === 'object' && cfg.help[id] != null ? cfg.help[id] : undefined);
   const staked = !party && !(cfg.stakes == null || cfg.stakes === false || cfg.stakes === '');   // v3:modes a party is always a friendly: no entry fee is held
@@ -398,9 +454,10 @@ function startMatch(cfg) {
     game,
     tour: matchTour(),
     timeouts: MATCH_TIMEOUTS,
-    players: pls.map((x) => ({ id: x.id, name: x.name, initials: initials(x.name), handicap: x.handicap, profile: matchProfile(x.id), help: helpOf(x.id) /* v3:modes */ })),
+    players: pls.map((x) => ({ id: x.id, name: x.name, initials: initials(x.name), handicap: x.handicap, profile: matchProfile(x.id), help: x.rival ? undefined : helpOf(x.id) /* v3:modes */, ...(x.rival ? { rival: x.rival } : {}) /* v5:rival */ })),
     options: {
       format: cfg.format, holes: cfg.holes, stage: cfg.stage, order: cfg.order, tieRule: cfg.tieRule, powerups: cfg.powerups,
+      ...(Array.isArray(cfg.stages) && cfg.stages.length ? { stages: cfg.stages } : {}),   // v5:rival a rival's own stages, its home stage first
       putting: cfg.putting,   // v2:playability 'easy' | 'assist' | 'off' (default 'assist': the match's putting assist)
       stakes: tier ? tier.id : null, hazardLosesHole: cfg.hazardLosesHole === true,
       ...(Number.isInteger(cfg.holeIndex) ? { holeIndex: cfg.holeIndex } : {}),
@@ -409,6 +466,9 @@ function startMatch(cfg) {
   matchSettled = false;
   matchPayout = null;   // v2:menu
   if (tier) holdMatchStakes(pls.map((x) => x.id), tier.entryFee);
+  // v5:rival the help level each player started with is remembered with the player
+  const store = rivalStore();
+  if (store) for (const x of pls) { const h = x.rival ? undefined : helpOf(x.id); if (!x.rival && (h == null || typeof h !== 'object')) { try { if (store.helpOf(x.id) !== Math.min(3, Math.max(0, Math.floor(+h || 0)))) store.setHelp(x.id, +h || 0); } catch (_) { /* a preference only */ } } }
 }
 // End whatever match there is and hand the bay back: a stage 'current' match puts the round
 // back as it was, a tour match leaves the bay on its last stage with a fresh hole. Fees
@@ -430,6 +490,7 @@ function dropMatch() {
   broadcast('match', null);
   broadcast('state', game.state());
   updatePlayerInfo();
+  matchSeen(null);   // v5:rival
 }
 // v2:shell ---- the game product's front end: its swing gate, and solo play ----
 // The page says which screen it is on (POST /api/shell {cid, screen}); while it is in the
@@ -442,6 +503,17 @@ const sseCids = new Set();   // the ids of the pages whose event stream is open:
 // on disk (DATA_DIR/solo-best.json).
 const soloBests = createSoloBests({ dataDir: DATA_DIR });
 let solo = null;
+// Why a solo run refuses a mulligan now, or null: a scored run's strokes count, and no run
+// takes one where it takes no swing (a stage loading, a stage's result card, a finished run:
+// the ball would come back out of the cup with nothing to hit it). The game's state says so
+// too (canMulligan), so the page offers none.
+const soloMulliganRefusal = () => {
+  if (!solo) return null;
+  if (solo.active && solo.kind !== 'free') return 'No mulligans in a solo run: the score counts';
+  if (!solo.acceptsSwing) return 'No stage is being played';
+  return null;
+};
+game.mulliganHold = () => soloMulliganRefusal() != null;
 let soloDriven = null;   // the request (run id : waiting token) already being seen to
 const soloState = () => (solo ? solo.state() : null);
 // What solo play offers: the tour's stages in order, and the tiebreak arenas (single stage only).
@@ -626,6 +698,29 @@ const modeCtx = {
   changed: (id) => modeChanged(id),              // after any change: the mode's event, then 'state'
   setGamePlayer: () => setGamePlayer(),          // the round is the active player's again
   matchState: () => matchState(),
+  // v5:rival what the rivals need of the match (lib/rival-mode.js): the match itself, a way to
+  // start one, the shot intake (a rival's swing goes down the path a launch monitor's takes),
+  // the rescue drop as the route takes it, the first win's coins, how many pages are watching
+  liveMatch: () => match,
+  startMatch: (cfg) => startMatch(cfg),
+  matchChanged: () => matchChanged(),
+  playShot: (ball, club, clubData, source) => playShot(ball, club, clubData, source),
+  matchDrop(playerId) {
+    const ev = match.drop(game, playerId ?? null);
+    broadcast('drop', { ...ev, match: true });
+    settleMatch();
+    matchChanged();
+    return ev;
+  },
+  payCoins(playerId, coins) {
+    const n = Math.trunc(+coins) || 0;
+    if (!n || isRivalId(playerId)) return;
+    const pr = matchProfile(String(playerId));
+    pr.coins = Math.max(0, pr.coins + n);
+    saveMatchLedger();
+    try { arcade.addCoins(n); broadcast('arcade-state', arcade.snapshot()); } catch (_) { /* the profile has them */ }
+  },
+  pages: () => sseClients.size,
   // what has the bay right now ('match' | 'solo' | a mode's id), or null: its stage must stay where it is (the highlights reel asks before it loads another)
   busy: () => (match && match.active ? 'match' : solo && solo.active ? 'solo' : ((modes.find((md) => md.active) || {}).id || null)),
   json: (res, obj, code) => json(res, obj, code),
@@ -663,13 +758,14 @@ let lmStatus = { connected: false, ready: false };
 // client on OC_PORT, or the Foresight connector held by the bridge (lib/foresight-bridge.js).
 // source: 'open-connect' | 'foresight' | null (which one is connected); foresight: the bridge's state.
 let foresight = null;
+let novaUp = false;   // v4:nova the game's own connection to an Open Launch NOVA is up (lib/nova.js, through the connect hub)
 const swingGuard = createSwingGuard();   // one swing, one stroke, even when it arrives by both roads at once
 function lmSync() {
   const fb = foresight ? foresight.status() : null;
   const ocUp = oc.clientCount > 0;
   const fbUp = !!fb && fb.state === 'connector-connected';
-  lmStatus.connected = ocUp || fbUp;
-  lmStatus.source = ocUp ? 'open-connect' : (fbUp ? 'foresight' : null);
+  lmStatus.connected = ocUp || fbUp || novaUp;   // v4:nova (was: ocUp || fbUp)
+  lmStatus.source = ocUp ? 'open-connect' : (fbUp ? 'foresight' : (novaUp ? 'nova' : null));   // v4:nova a third way in
   lmStatus.foresight = fb ? fb.state : 'off';
   return lmStatus;
 }
@@ -700,7 +796,7 @@ oc.on('shot', (shot) => {
   // v2:bridge the same swing by two roads at once (the bridge reading the connector's log, and another bridge program sending that log's shot to this port) is one stroke
   if (swingGuard.isRepeat(shot.ball, shot.source || 'open-connect')) { console.log(`[foresight] the same swing came again by ${shot.source === 'foresight' ? 'the connector log' : 'Open Connect'}: already played`); return; }
   if (SPEED_SCALE !== 1 && shot.source !== 'foresight' && typeof shot.ball.Speed === 'number') shot.ball.Speed *= SPEED_SCALE;   // v2:bridge (the connector's log is always mph)
-  console.log(`[${shot.source === 'foresight' ? 'foresight' : 'OC'}] shot: ${shot.ball.Speed} mph, VLA ${shot.ball.VLA}, HLA ${shot.ball.HLA}, spin ${shot.ball.TotalSpin}${shot.clubName ? ' (' + shot.clubName + ')' : ''}`);   // v2:bridge the log names the path the shot came by
+  console.log(`[${shot.source === 'foresight' ? 'foresight' : shot.source === 'nova' ? 'nova' : 'OC'}] shot: ${shot.ball.Speed} mph, VLA ${shot.ball.VLA}, HLA ${shot.ball.HLA}, spin ${shot.ball.TotalSpin}${shot.clubName ? ' (' + shot.clubName + ')' : ''}`);   // v2:bridge the log names the path the shot came by
   const from = shotOrigin();
   const result = playShot(shot.ball, shot.clubName, shot.club, shot.source || 'open-connect');   // v2:bridge the source rides on the result
   if (result || (!match && !shellGate.closed && !connectHub.probing)) recordBagShot(shot, result, from);   // v2:shell (nor is a swing the menus dropped)   // v2:connect (nor the connection wizard's test ball)   // a swing a match ignored is nobody's shot
@@ -732,7 +828,15 @@ lmSync();
 // Open Connect port and keeps trying while another program has it, answers GET
 // /api/launch-monitors and /api/connect/* (one status with the likely cause when nothing is
 // connected), keeps the chosen launch monitor, and holds the connection wizard's test ball.
-const connectHub = require('./lib/connect').createConnectHub({ oc, port: OC_PORT, dataDir: DATA_DIR, broadcast, foresight: () => (foresight ? foresight.status() : null) });
+// v4:nova An Open Launch NOVA has no connector: when it is the chosen launch monitor the hub
+// runs the game's own client (lib/nova.js), which finds the NOVA on the network, connects
+// OUT to it and hands each message to oc.inject, so its shots arrive at the oc 'shot'
+// handler above tagged source: 'nova'. onLink keeps the launch monitor's light in step.
+// Untested on a real NOVA.
+const connectHub = require('./lib/connect').createConnectHub({
+  oc, port: OC_PORT, dataDir: DATA_DIR, broadcast, foresight: () => (foresight ? foresight.status() : null),
+  onLink: (link) => { novaUp = !!link.connected; lmSync(); broadcast('lm', lmStatus); },
+});
 
 // Solo play on a rocket hole: the ball (course.arcade.freeBall, a ball of the catalogue,
 // never a trick) the first stroke of the hole is played with, or null.
@@ -752,6 +856,7 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
   // v2:shell The game's front end is in its menus (title, main menu): the swing is nobody's
   // shot. Not played, not counted, nothing spent; the page is told, so it can serve as
   // "press any key".
+  if (source === 'bot' && (shellGate.closed || connectHub.probing)) return null;   // v5:rival a rival does not swing while the front end is in its menus or the wizard waits for a ball (it tries again)
   if (connectHub.gate(ballData, source)) return null;   // v2:connect the connection wizard is on HIT A BALL: the swing is shown to it (event 'connect') and played in no game
   if (shellGate.closed) {
     console.log('[shell] swing ignored (the front end is in its menus)');
@@ -765,6 +870,21 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
     broadcast('swing-ignored', { by: 'solo', phase: solo.phase });   // v3:modes the page is told (a swing skips a replay that is playing)
     return null;
   }
+  // v5:rival A rival is up in the match (lib/rival-driver.js): only its own swing is played
+  // (source 'bot'). A real swing that arrives meanwhile is nobody's: not played, not counted,
+  // nothing spent, and the page says so. A rival's swing that comes when it is not up (the
+  // match moved on under it) is dropped the same way.
+  if (match && match.active) {
+    const rivalUp = isRivalId(match.currentPlayerId) && (match.phase === 'play' || match.phase === 'tiebreak');
+    if (rivalUp !== (source === 'bot')) {
+      console.log(rivalUp ? '[rival] swing ignored (the rival is up)' : '[rival] the rival\'s swing came late: dropped');
+      if (rivalUp) {
+        broadcast('swing-ignored', { by: 'rival', phase: match.phase });
+        for (const md of modes) { try { if (typeof md.swingIgnored === 'function') md.swingIgnored(); } catch (_) { /* a note only */ } }
+      }
+      return null;
+    }
+  } else if (source === 'bot') return null;
   let shooter = null;
   if (match) {
     try {
@@ -814,6 +934,7 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
     pu = shooter.armed;
     free = shooter.free === true;
     game.shotMods = arcade.enabled || pu || shooter.curses.length ? arcade.shotMods(pu, { curses: shooter.curses, putting: shooter.putting || match.putting /* v3:modes a handicapped player's own putting level */ }) : null;   // v2:playability the match's own putting assist (lib/match.js putting)
+    if (shooter.help) game.shotMods = { ...(game.shotMods || {}), help: shooter.help };   // v5:rival a helped player's swing help (lib/handicap.js): the boost, the lift, the straightener
   } else if (ownerShot) {   // v3:modes the mode says what the ball is (never the bay's shelf)
     pu = ownerShot.armed || null;
     free = ownerShot.free === true;
@@ -836,14 +957,19 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
   if (free) result.freeBall = pu;   // the stage's free ball rode on this shot
   if (arcade.enabled) {
     const theme = game.course && game.course.arcade ? game.course.arcade.theme : null;   // v2:arcade-core water on a volcano stage is lava (callout MELTED!)
-    const g = gradeShot({ result, before, practice: before.practice || null, streak: arcade.streak, powerup: pu, theme });
-    const award = arcade.applyShot(g, { powerupUsed: pu, shotId: result.shotId });
-    result.arcade = { shotId: result.shotId, ...g, powerup: pu, award, state: arcade.snapshot() };
+    // v5:rival a rival's shot is graded like anybody's (the callout, the match's own points)
+    // but banks nothing: no coins, no xp, no streak, no challenge progress, no ball earned
+    const bot = source === 'bot';
+    const g = gradeShot({ result, before, practice: before.practice || null, streak: bot ? 0 : arcade.streak, powerup: pu, theme });
+    const award = bot
+      ? { awarded: { coins: 0, xp: 0, points: 0 }, levelUp: false, level: arcade.level, granted: [], streak: arcade.streak, challenges: [] }
+      : arcade.applyShot(g, { powerupUsed: pu, shotId: result.shotId });
+    result.arcade = { shotId: result.shotId, ...g, ...(bot ? { coins: 0, bot: true } : {}), powerup: pu, award, state: arcade.snapshot() };
   }
   // the club card (public/club-panel.js): the monitor's club data, the rest from the ball
   result.clubData = clubDelivery(clubData, ballData, result.clubKey, { isPutt: !!result.sim?.isPutt });
   const pr = before.practice || null;
-  lastShot = {
+  if (source !== 'bot') lastShot = {   // v5:rival (a rival's shot is not the player's last shot: nothing of it can be saved)
     result,
     context: {
       shotId: result.shotId, at: Date.now(), course: before.courseName,
@@ -878,7 +1004,7 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
   // v3:modes every shot is offered to the modes that listen (the highlights reel)
   for (const md of modes) {
     if (typeof md.onShot !== 'function') continue;
-    try { md.onShot(result, { before, match: shooter ? matchState() : null, solo: solo ? soloState() : null, mode: ownerShot ? owner.id : null }); } catch (error) { console.error(`[${md.id}] onShot: ${error.message}`); }
+    try { md.onShot(result, { before, match: shooter ? matchState() : null, solo: solo ? soloState() : null, mode: ownerShot ? owner.id : null, bot: source === 'bot' /* v5:rival */ }); } catch (error) { console.error(`[${md.id}] onShot: ${error.message}`); }
   }
   // v2:shell a solo run keeps the score of the stage (lib/solo.js); a pick-up ends the hole in the game too
   let soloEv = null;
@@ -897,7 +1023,9 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
   if (shooter) {
     settleMatch();   // pays out once the match is decided (no-op before)
     driveMatch();    // the result screen's safety timeout
-    broadcast('match', matchState());
+    const st = matchState();
+    broadcast('match', st);
+    matchSeen(st);   // v5:rival
   }
   broadcast('state', game.state());
   updatePlayerInfo();
@@ -1148,6 +1276,7 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (p.startsWith('/api/voice/') || p.startsWith('/voice/names/')) return await require('./lib/voice').handle(req, res, { dataDir: DATA_DIR, url });   // v2:voice player-name clips for the announcer (lib/voice.js)
+    if (p === '/api/display') return await require('./lib/display-bridge').handle(req, res, { loopback: isLoopbackAddr(req.socket.remoteAddress), json, readBody });   // v5:display which display the game window is on (answered by main.js; lib/display-bridge.js)
     if (p === '/api/launch-monitors' || p.startsWith('/api/connect/')) return await connectHub.handle(req, res, url);   // v2:connect the launch-monitor catalogue, the connection status, the chosen device, the wizard's test ball (lib/connect.js)
     if (p.startsWith('/api/course-art/')) {
       return await serveCourseArtRequest(req, res, {
@@ -1172,6 +1301,7 @@ const server = http.createServer(async (req, res) => {
       const cid = `c${++sseSeq}${Math.random().toString(36).slice(2, 8)}`;
       res.write(`event: hello\ndata: ${JSON.stringify({ cid, product: PRODUCT_MODE, shell: shellGate.state() })}\n\n`);
       res.write(`event: solo\ndata: ${JSON.stringify(soloState())}\n\n`);
+      res.write(`event: update\ndata: ${JSON.stringify(updates.state())}\n\n`);   // whether a newer version is out (the title screen's chip)
       for (const md of modes) res.write(`event: ${md.id}\ndata: ${JSON.stringify(md.state())}\n\n`);   // v3:modes
       sseClients.add(res);
       sseCids.add(cid);
@@ -1201,6 +1331,22 @@ const server = http.createServer(async (req, res) => {
       return res.end(`(function(){var p=${js(info)};try{var q=new URLSearchParams(location.search);if(q.get('sim')==='1'||q.get('arcade')==='0'||q.get('visualCapture')==='1')p.mode='open-birdie';}catch(e){}window.__PRODUCT__=p;var d=document.documentElement;d.setAttribute('data-product',p.mode);if(p.mode!=='simclash')return;document.title=p.name;d.classList.add('sc-menu');if(document.body)document.body.insertAdjacentHTML('afterbegin',${js(cover)});})();\n`);
     }
     if (p === '/api/solo' && req.method !== 'POST') return json(res, { ok: true, run: soloState(), bests: soloBests.all(), ...soloStages() });
+    // Updates (lib/update-check.js): GET the last answer { enabled, current, latest, newer, url,
+    // publishedAt, checkedAt }; POST .../check asks GitHub again now (at most once a minute);
+    // POST .../settings { updateCheck: true | false } is the SETTINGS switch.
+    if (p === '/api/update' && req.method !== 'POST') return json(res, updates.state());
+    if (p === '/api/update/check' && req.method === 'POST') {
+      await readBody(req);   // nothing is read from it, but a broken body is still the sender's 400
+      if (updates.forceLimited()) return json(res, { ok: false, error: 'Checked less than a minute ago: try again in a minute.', code: 'RATE_LIMITED', ...updates.state() }, 429);
+      return json(res, await updates.check({ force: true }));
+    }
+    if (p === '/api/update/settings' && req.method === 'POST') {
+      const body = await readBody(req);
+      try { return json(res, updates.setSettings(body)); } catch (error) {
+        if (error.code !== 'BAD_SETTING') throw error;
+        return json(res, { ok: false, error: error.message, code: error.code }, 400);
+      }
+    }
     // v2:shell the game product has no course library, no course search, no web skies
     if (SIMCLASH) {
       if (p === '/api/courses') return json(res, { courses: [], featured: [] });
@@ -1245,7 +1391,8 @@ const server = http.createServer(async (req, res) => {
       // (wallets: the same, under the name the first match UI read)
       const profiles = matchProfiles(leagues.state().players.map((x) => x.id));
       return json(res, { ok: true, match: matchState(), tour: matchTour(), tiers: MATCH_TIERS, formats: MATCH_FORMATS, profiles, wallets: profiles,
-        partyFormats: PARTY_FORMATS, partyHoles: PARTY_HOLES, helpLevels: HELP_LEVELS /* v3:modes */ });
+        partyFormats: PARTY_FORMATS, partyHoles: PARTY_HOLES, helpLevels: HELP_LEVELS /* v3:modes */,
+        help: savedHelp(Object.keys(profiles)) /* v5:rival { playerId: level }: the help each player last played with, kept with the player */ });
     }
     // v3:modes GET /api/<mode>: its state, and whatever else it has to show (high scores, arenas)
     if (req.method !== 'POST') {
@@ -1591,7 +1738,7 @@ const server = http.createServer(async (req, res) => {
       // Take the hole's latest shot back (lib/game.js mulligan)
       if (p === '/api/mulligan') {
         if (match) return json(res, { ok: false, error: 'No mulligans in a match' }, 409);
-        if (solo && solo.active && solo.kind !== 'free') return json(res, { ok: false, error: 'No mulligans in a solo run: the score counts' }, 409);   // v2:shell
+        { const no = soloMulliganRefusal(); if (no) return json(res, { ok: false, error: no }, 409); }   // v2:shell (and never over a result card)
         if (game.leagueRound) return json(res, { ok: false, error: 'No mulligans in a league round' }, 409);
         if (!game.mulligan()) return json(res, { ok: false, error: 'No shot to take back' }, 409);
         const st = game.state();
@@ -1786,6 +1933,11 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream' });
     fs.createReadStream(full).pipe(res);
   } catch (err) {
+    // a body that is not a JSON object (readBody): the sender's mistake, not the server's
+    if (err && err.status === 400 && err.name === 'BadRequest') {
+      if (!res.headersSent) return json(res, { ok: false, error: err.message }, 400);
+      return;
+    }
     console.error(`[HTTP] ${p}:`, err.message);
     const diagnostic = createCourseDiagnostic({
         code: 'HTTP_REQUEST_FAILED',
@@ -1874,11 +2026,16 @@ function json(res, obj, code = 200) {
   res.end(JSON.stringify(obj));
 }
 
+// A request body: a JSON object, or {} when there is none (an empty body, or JSON null). A
+// body that is not JSON (cut off mid-way by a page or a launch-monitor bridge) or is JSON but
+// not an object (a number, a string, an array) is the sender's mistake: a BadRequest, which
+// the server answers 400 with what was wrong, never a 500 (lib/http-body.js).
+const { parseJsonBody, BadRequest } = require('./lib/http-body');
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let b = '';
     req.on('data', (c) => (b += c));
-    req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } });
+    req.on('end', () => { try { resolve(parseJsonBody(b)); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
 }
@@ -1920,6 +2077,10 @@ async function bootstrap() {
       resolve({ httpPort: actualPort });
       // read the downloaded courses once now, so the course picker opens at once
       setImmediate(() => { try { courseLibrary.list(); } catch (_) { /* listed on demand */ } });
+      // the game asks GitHub whether a newer version is out, a few seconds from now and then
+      // once a day (lib/update-check.js; it does nothing in tests, on a private data dir or when
+      // switched off). The simulator product has no title screen to show it on.
+      if (SIMCLASH) updates.start();
       // every web sky on disk while there is internet, so all of them work offline too
       // (lib/sky-cache.js). Off with the other background downloads (BIRDIE_ENRICH=0)
       // or on its own with BIRDIE_SKY_PREFETCH=0.
@@ -1935,6 +2096,7 @@ async function bootstrap() {
 registerMode('./lib/bullseye-mode');
 registerMode('./lib/duel-mode');
 registerMode('./lib/highlights-mode');
+registerMode('./lib/rival-mode');   // v5:rival the twelve rivals (docs/rival.md): no game of its own, a match with a rival in a seat
 const ready = bootstrap();
 connectHub.start();   // v2:connect (was: oc.start()) looks for another program on the port first, listens, and keeps trying while it is taken
 foresight.start().catch((error) => console.error('[foresight] ' + error.message));   // v2:bridge up when the setting says so (never fatal: a taken port is reported and retried)
@@ -1947,6 +2109,7 @@ function close() {
   }
   if (sceneryEnricher) sceneryEnricher.cancelAll();
   if (skyKeeper) { skyKeeper.stop(); skyKeeper = null; }
+  updates.stop();
   for (const res of sseClients) { try { res.end(); } catch (_) { /* gone */ } }
   sseClients.clear();
   try { server.close(); } catch (_) { /* already closed */ }

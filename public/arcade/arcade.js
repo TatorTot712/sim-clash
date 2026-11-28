@@ -32,6 +32,12 @@
 // ordinary shot (OK, no callout) gets none: silence is contrast. _moment() hands the stack
 // to audio.moment() when the engine has one, else spaces it out itself.
 
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+import { freeDropKey } from '../aim-readout.mjs';   // v5:clarity the dead lie whose free drop is taken by itself
+import { effectLine, cursedLine } from './ball-effects.js';   // v5:clarity what each ball does to your shot, in one line
+
+const AUTO_DROP_MS = 1400;           // v5:clarity a free drop out of a dead lie is taken this long after it is offered
+
 const YD = 0.9144;                   // metres per yard
 const SWELL_YD = 15;                 // the crowd starts to rise inside this (rolling ball)
 const MAX_PARTICLES = 140;
@@ -44,18 +50,18 @@ const TRAY_COLS = 5;
 // snapshot wins field by field; this is the fallback for what it leaves out (an older
 // server sends no kind and no colour) and for a page with no server at all.
 const FALLBACK_CATALOGUE = [
-  { id: 'rocket',     kind: 'ball',  name: 'Rocket',     emoji: '🚀', rarity: 'epic',      color: '#ff7a1a', tagline: 'Strap a booster to it. A normal drive flies 500 yards.' },
+  { id: 'rocket',     kind: 'ball',  name: 'Rocket',     emoji: '🚀', rarity: 'epic',      color: '#ff7a1a', tagline: 'Strap a booster to it. Twice your drive, more on a gentle swing.' },
   { id: 'sticky',     kind: 'ball',  name: 'Sticky',     emoji: '🍯', rarity: 'common',    color: '#f0a81e', tagline: 'Lands and stops dead.' },
-  { id: 'magnet',     kind: 'ball',  name: 'Magnet',     emoji: '🧲', rarity: 'rare',      color: '#e2416b', tagline: 'The cup is three yards wide. Get it close and it drops.' },
+  { id: 'magnet',     kind: 'ball',  name: 'Magnet',     emoji: '🧲', rarity: 'rare',      color: '#e2416b', tagline: 'A giant cup. Roll it close and it drops.' },
   { id: 'windcutter', kind: 'ball',  name: 'Windcutter', emoji: '🌪️', rarity: 'common',    color: '#58e0e6', tagline: 'What wind? This ball never feels it.' },
   { id: 'laser',      kind: 'ball',  name: 'Laser',      emoji: '🎯', rarity: 'rare',      color: '#b6ff2e', tagline: 'Dead straight. Your slice, gone.' },
-  { id: 'moonball',   kind: 'ball',  name: 'Moonball',   emoji: '🌙', rarity: 'common',    color: '#c9d4ff', tagline: 'Into orbit, down like a feather.' },
+  { id: 'moonball',   kind: 'ball',  name: 'Moonball',   emoji: '🌙', rarity: 'common',    color: '#c9d4ff', tagline: 'Sky high and down steep. About as far as a plain ball.' },
   { id: 'bouncy',     kind: 'ball',  name: 'Bouncy',     emoji: '🏀', rarity: 'common',    color: '#38d17a', tagline: 'Hits the ground and keeps on going.' },
-  { id: 'fireball',   kind: 'ball',  name: 'Fireball',   emoji: '🔥', rarity: 'epic',      color: '#ff3a1c', tagline: 'Hot and long, with a huge run-out.' },
+  { id: 'fireball',   kind: 'ball',  name: 'Fireball',   emoji: '🔥', rarity: 'epic',      color: '#ff3a1c', tagline: 'Leaves hot, flies a third farther and lands running.' },
   { id: 'ghost',      kind: 'ball',  name: 'Ghost',      emoji: '👻', rarity: 'rare',      color: '#a9b8ff', tagline: 'Flies straight through the trees.' },
   { id: 'skipper',    kind: 'ball',  name: 'Skipper',    emoji: '🌊', rarity: 'rare',      color: '#2fa8ff', tagline: 'Skips across water like a stone.' },
-  { id: 'yoyo',       kind: 'ball',  name: 'Yo-Yo',      emoji: '🪀', rarity: 'rare',      color: '#c05cff', tagline: 'Rips back with spin.' },
-  { id: 'homing',     kind: 'ball',  name: 'Homing',     emoji: '🛰️', rarity: 'epic',      color: '#ff4fa8', tagline: 'Bends toward the pin in flight.' },
+  { id: 'yoyo',       kind: 'ball',  name: 'Yo-Yo',      emoji: '🪀', rarity: 'rare',      color: '#c05cff', tagline: 'Lands, bites, and rolls straight back. Fly it past the pin.' },
+  { id: 'homing',     kind: 'ball',  name: 'Homing',     emoji: '🛰️', rarity: 'epic',      color: '#ff4fa8', tagline: 'Locks on to your line and bends back to it in the air.' },
   { id: 'titan',      kind: 'ball',  name: 'Titan',      emoji: '🗿', rarity: 'epic',      color: '#9aa7bd', tagline: '+25 % speed and it cannot curve.' },
   { id: 'feather',    kind: 'ball',  name: 'Feather',    emoji: '🪶', rarity: 'common',    color: '#f4efdc', tagline: 'Floats: a big carry and a soft landing.' },
   { id: 'gold',       kind: 'ball',  name: 'Golden',     emoji: '👑', rarity: 'legendary', color: '#ffd21f', tagline: 'Double points and double coins.' },
@@ -165,6 +171,9 @@ function bounceCue(surface) {
   if (/green/.test(s)) return 'green-thump';
   if (/bunker|sand/.test(s)) return 'sand-thud';
   if (/ice|frozen/.test(s)) return 'ice-skid';
+  // hard (lib/physics.js hard bounces): the sharp knock off rock, stone, a path, wood; a clank off metal
+  if (/metal/.test(s)) return 'flag-clank';
+  if (/rock|stone|path|wood/.test(s)) return 'tree-knock';
   return 'fairway-bounce';
 }
 
@@ -215,7 +224,7 @@ export function buildCrowdScript(shot, pin) {
   }
 
   // --- the server's own events: bounces, trees, water, the cup
-  let holedT = null;
+  let holedT = null, conceded = false;
   const bounceTs = [];
   let gaspDone = false;
   const sorted = events.map((ev) => ({ ev, t: eventTime(ev, pts, ft) })).sort((a, b) => a.t - b.t);
@@ -243,10 +252,13 @@ export function buildCrowdScript(shot, pin) {
       push(t + 0.05, { kind: 'crowd', level: 0.05, ramp: 1.2 });
     } else if (type === 'holed') {
       holedT = t;
+      conceded = !!ev.conceded;   // v6:holed a tap-in given for a stroke (lib/game.js), played into the cup
     }
   }
-  const holed = !!shot?.holed || holedT !== null;
-  if (holed && holedT === null) holedT = dur;
+  // v6:holed the cup and the roar are for a ball the path puts in the cup (a holed ball has
+  // its 'holed' event; a conceded tap-in too). A result that says holed with no ball going
+  // in (an old server's tap-in) gets neither: the ball on screen never dropped.
+  const holed = holedT !== null;
 
   // a landing in trouble with no event to say so
   if (!gaspDone && !isPutt && /water|bunker|sand|ob/.test(String(shot?.lie || '').toLowerCase())) {
@@ -287,7 +299,11 @@ export function buildCrowdScript(shot, pin) {
   if (!holed && minD < 1.0 && tMin < dur - 0.15) {
     push(tMin + 0.15, { kind: 'cue', cue: 'gasp', intensity: 1 });
   }
-  if (holed) {
+  if (holed && conceded) {
+    // a tap-in given: the rattle of the cup and a polite hand, no roar and no confetti
+    push(holedT, { kind: 'cue', cue: 'cup-drop', intensity: 0.7 });
+    push(holedT, { kind: 'cue', cue: 'applause', intensity: 0.5 });
+  } else if (holed) {
     push(holedT, { kind: 'cue', cue: 'cup-drop', intensity: 1 });
     push(holedT, { kind: 'cue', cue: 'roar', intensity: 1 });
     push(holedT, { kind: 'crowd', level: 1, ramp: 0.2 });
@@ -692,7 +708,8 @@ export class ArcadeUI {
     this.dockEl = dock;
     this.dockHead = el('div', 'arc-dock-head');
     this.dockBar = el('div', 'arc-dock-bar');
-    dock.append(this.dockHead, this.dockBar);
+    this.dockFx = el('div', 'arc-dock-fx hidden');   // v5:clarity what the armed ball does to this shot, in one line
+    dock.append(this.dockFx, this.dockHead, this.dockBar);
     root.append(dock);
     const onPick = (e) => {
       const act = e.target.closest('[data-act]');
@@ -849,16 +866,17 @@ export class ArcadeUI {
     const d = this._dropOffer();
     if (!d) this.dropArmed = false;
     const free = Boolean(d && d.free);
-    const key = d ? `${free ? 'f' : 'p'}|${this.dropArmed ? 1 : 0}|${this.dropBusy ? 1 : 0}|${d.distToPinYd}` : '';
+    this._autoFreeDrop(d);   // v5:clarity
+    const key = d ? `${free ? 'f' : 'p'}|${this.dropArmed ? 1 : 0}|${this.dropBusy ? 1 : 0}|${d.distToPinYd}|${U.getUnits()}` : '';
     if (key !== this._dropKey) {
       this._dropKey = key;
       if (!d) this.dropEl.className = 'arc-drop hidden';
       else {
-        const yd = Number.isFinite(d.distToPinYd) ? ` · ${Math.round(d.distToPinYd)} YD OUT` : '';
+        const yd = Number.isFinite(d.distToPinYd) ? ` · ${U.yards(d.distToPinYd, { up: true })} OUT` : '';   // v5:units
         this.dropEl.className = `arc-drop${free ? ' arc-drop-free' : ''}${this.dropArmed ? ' arc-drop-armed' : ''}`;
         this.dropEl.disabled = this.dropBusy;
         this.dropEl.querySelector('b').textContent = free ? 'FREE DROP' : this.dropArmed ? 'PRESS AGAIN: +1' : 'DROP ON THE LINE';
-        this.dropEl.querySelector('i').textContent = free ? `STUCK? BACK ON THE LINE · NO PENALTY` : this.dropArmed ? `BACK ON THE LINE${yd}` : 'BACK ON THE FAIRWAY · +1 STROKE';
+        this.dropEl.querySelector('i').textContent = free ? (this._autoDropT ? 'STUCK HERE: MOVING YOU TO THE GREEN SPOT · NO PENALTY' /* v5:clarity */ : `STUCK? BACK ON THE LINE · NO PENALTY`) : this.dropArmed ? `BACK ON THE LINE${yd}` : 'BACK ON THE FAIRWAY · +1 STROKE';
         this.dropEl.title = free ? 'This lie is dead: take a free drop back on the line (R)' : 'Drop back on the line of the hole for one stroke: press twice (R)';
         this.ghostEl.querySelector('span').textContent = free ? 'FREE DROP' : 'DROP';
       }
@@ -873,6 +891,25 @@ export class ArcadeUI {
       this.ghostEl.style.left = `${((p.x - r.left) / k).toFixed(0)}px`;
       this.ghostEl.style.top = `${((p.y - r.top) / k).toFixed(0)}px`;
     } else if (!this.ghostEl.classList.contains('hidden')) this.ghostEl.className = 'arc-drop-ghost hidden';
+    if (d) this._dropLane();
+  }
+
+  // v7:clean The drop prompt has its own lane at the bottom left, just above the bottom row. A shot
+  // card that stands taller there (the simulator's, or the game's with D) lifts it clear: it goes
+  // 10 px over the card's top, never on the card.
+  _dropLane() {
+    const card = typeof document !== 'undefined' ? document.getElementById('shot-card') : null;
+    let bottom = '';
+    if (card && this.root.offsetHeight > 0) {
+      const c = card.getBoundingClientRect(), h = this.root.getBoundingClientRect();
+      if (c.width > 0 && c.height > 0) {
+        this.dropEl.style.bottom = '';
+        const r = this.dropEl.getBoundingClientRect();
+        const k = h.height / this.root.offsetHeight;   // #hud is zoomed
+        if (r.width > 0 && r.left < c.right && c.left < r.right && r.bottom > c.top - 8) bottom = `${Math.round((h.bottom - c.top) / k + 10)}px`;
+      }
+    }
+    if (this.dropEl.style.bottom !== bottom) this.dropEl.style.bottom = bottom;
   }
 
   // one press takes a free drop; a drop that costs a stroke is armed by the first press
@@ -889,7 +926,32 @@ export class ArcadeUI {
     this._renderDrop();
   }
 
-  async _takeDrop() {
+  // v5:clarity A dead lie (rocks, a bank no swing leaves: the game offers a FREE DROP and shows
+  // where as a green spot) is not left for a player at the mat to find the R key: the free
+  // drop is taken by itself, a beat after it is offered, so the ball is ON the green spot
+  // when the shot is set up. Once per lie (aim-readout.mjs freeDropKey): taken back, it is
+  // offered as before and not taken again. A drop that costs a stroke is never taken.
+  _autoFreeDrop(d) {
+    const key = d && d.free ? freeDropKey(this.game) : null;
+    if (!key || key === this._autoDropDone) {
+      if (!key && this._autoDropT) { clearTimeout(this._autoDropT); this._autoDropT = null; this._autoDropKey = null; }
+      return;
+    }
+    if (this._autoDropT && this._autoDropKey === key) return;   // already on its way
+    clearTimeout(this._autoDropT);
+    this._autoDropKey = key;
+    this._autoDropT = setTimeout(() => {
+      this._autoDropT = null;
+      if (this.disposed || this.dropBusy) return;
+      const now = this._dropOffer();
+      if (!now || !now.free || freeDropKey(this.game) !== key) return;
+      this._autoDropDone = key;
+      this._takeDrop({ auto: true });
+    }, AUTO_DROP_MS);
+    this.hudTimers.add(this._autoDropT);
+  }
+
+  async _takeDrop({ auto = false } = {}) {
     const m = this.match && !this.match.aborted && this.match.phase === 'play' ? this.match : null;
     this.dropBusy = true;
     this.dropArmed = false;
@@ -905,7 +967,7 @@ export class ArcadeUI {
     this.dropBusy = false;
     if (this.disposed) return;
     if (res && res.ok) this._cue('ui-confirm', { intensity: 1 });
-    else this._flash('NO DROP FROM HERE', 'warn', 1500);
+    else if (!auto) this._flash('NO DROP FROM HERE', 'warn', 1500);   // v5:clarity (a drop taken by itself that another screen took first says nothing)
     this._renderDrop();
   }
 
@@ -996,7 +1058,8 @@ export class ArcadeUI {
     const what = it.state === 'armed' ? (m.freeId === it.pu.id ? 'free this shot' : 'armed') : it.state === 'used' ? 'used' : it.state === 'empty' ? 'none left'
       : it.state === 'locked' ? this._lockText(it, m).toLowerCase()
         : it.count === Infinity ? 'unlimited' : it.count != null ? `${it.count} left` : 'ready';
-    return `${name}, ${what}`;
+    const does = effectLine(it.pu);   // v5:clarity
+    return `${name}, ${what}${does ? `. ${does}` : ''}`;
   }
 
   _renderDock() {
@@ -1029,11 +1092,19 @@ export class ArcadeUI {
     }
     this.dockHead.innerHTML = head;
     this.dockHead.classList.toggle('hidden', !head);
+    // v5:clarity the armed ball's effect on this shot (ball-effects.js), one line over the dock
+    const fx = armed ? effectLine(armed.pu) : '';
+    this.dockFx.textContent = fx;
+    this.dockFx.style.setProperty('--c', armed ? safeColor(armed.pu.color) : 'transparent');
+    this.dockFx.classList.toggle('hidden', !fx);
 
     // the bar: keys 1 to 9
-    const slot = (it) => `<button type="button" class="arc-slot" data-id="${esc(it.pu.id)}" title="${esc(`${ballName(it.pu)} — ${it.pu.tagline}`)}" aria-label="${esc(this._itemLabel(it, m))}" aria-pressed="${it.state === 'armed'}">${this._tok(it, m.keys.get(it.pu.id))}</button>`;
+    const slot = (it) => `<button type="button" class="arc-slot" data-id="${esc(it.pu.id)}" title="${esc(`${ballName(it.pu)}: ${effectLine(it.pu) || it.pu.tagline}`)}" aria-label="${esc(this._itemLabel(it, m))}" aria-pressed="${it.state === 'armed'}">${this._tok(it, m.keys.get(it.pu.id))}</button>`;
     const barBalls = m.bar.filter((it) => it.pu.kind !== 'trick');
     const barTricks = m.bar.filter((it) => it.pu.kind === 'trick');
+    // v7:clean the tricks stand on the bar only while one can be played (somebody to play it on, a
+    // charge to pay for it): the stylesheet hides them otherwise (their keys and the tray are as they were)
+    root.classList.toggle('arc-no-tricks', !barTricks.some((it) => it.state === 'ready' || it.state === 'armed'));
     const total = m.balls.length + (m.mode === 'match' ? m.tricks.length : 0);
     const hidden = m.rest.filter((it) => it.state === 'ready').length;
     let bar = '<div class="arc-dock-balls">';
@@ -1068,7 +1139,7 @@ export class ArcadeUI {
       : (m.unlimited ? 'BALL BAG · UNLIMITED' : 'BALL BAG');
     const hint = m.mode === 'match'
       ? (m.unlimited ? 'Every ball, every shot.' : 'One charge buys any ball or trick, each once a match.')
-      : 'One ball, one power-up. Earn more with streaks, level-ups and jackpots.';
+      : 'One ball, one power-up. A power ball scores half points (Golden: double). Earn more with streaks, level-ups and jackpots.';   // v5:clarity the points
     this.trayEl.innerHTML = `
       <div class="arc-tray-head">
         <b>${title}</b><span>${hint}</span>
@@ -1093,7 +1164,7 @@ export class ArcadeUI {
         : it.count === Infinity ? 'UNLIMITED' : it.count != null ? `×${it.count}` : (pu.kind === 'trick' ? `HITS ${m.oppName.toUpperCase()}` : 'READY');
     d.style.setProperty('--c', safeColor(pu.color));
     d.innerHTML = `<span class="arc-detail-emoji">${esc(pu.emoji)}</span>
-      <span class="arc-detail-text"><b>${esc(ballName(pu))}</b><span>${esc(pu.tagline)}</span></span>
+      <span class="arc-detail-text"><b>${esc(ballName(pu))}</b><span class="arc-does">${esc(effectLine(pu))}</span><span>${esc(U.text(pu.tagline))}</span></span>
       <span class="arc-detail-meta"><i class="arc-rar r-${esc(pu.rarity || 'common')}">${esc(String(pu.rarity || 'common').toUpperCase())}</i><b class="num s-${it.state}">${esc(stateText)}</b></span>`;
   }
 
@@ -1168,9 +1239,10 @@ export class ArcadeUI {
     this.cineEl.classList.toggle('fog', fog);
     if (!id) { this.curseEl.classList.add('hidden'); this.curseId = null; return; }
     const pu = this.catalogue.find((p) => p.id === id) || FALLBACK_BY_ID.get(id) || { id, emoji: '⚠️', name: id, color: '#ff7a52' };
-    const txt = CURSES[id] || { title: `${ballName({ ...pu, kind: 'trick' })} INCOMING`, sub: String(pu.tagline || '').toUpperCase() };
+    const base = CURSES[id] || { title: `${ballName({ ...pu, kind: 'trick' })} INCOMING`, sub: String(pu.tagline || '').toUpperCase() };
+    const txt = { title: base.title, sub: cursedLine(id) || base.sub };   // v5:clarity what it does to THIS shot, in the player's units
     this.curseEl.style.setProperty('--c', safeColor(pu.color, '#ff7a52'));
-    this.curseEl.innerHTML = `<span class="arc-curse-ico">${esc(pu.emoji)}</span><span class="arc-curse-text"><b>${esc(txt.title)}</b><span>FROM ${esc(m.oppName.toUpperCase())} · ${esc(txt.sub)}</span></span>`;
+    this.curseEl.innerHTML = `<span class="arc-curse-ico">${esc(pu.emoji)}</span><span class="arc-curse-text"><b>${esc(txt.title)}</b><span>FROM ${esc(m.oppName.toUpperCase())} · ${esc(U.text(txt.sub))}</span></span>`;
     const fresh = this.curseId !== `${m.playerId}:${id}`;
     this.curseId = `${m.playerId}:${id}`;
     this.curseEl.className = `arc-curse k-${safeId(id)}`;
@@ -1247,7 +1319,7 @@ export class ArcadeUI {
       // the match screens show SABOTAGE! for the cast (the 'trick-cast' event): ours is its sound
       this._moment({ impact: 'trick-cast', say: `pu-${pu.id}` });
     } else {
-      this._flash(`ARMED: ${pu.emoji} ${ballName(pu)}`, 'armed', 1700, c);
+      this._flash(`ARMED: ${pu.emoji} ${ballName(pu)}`, 'armed', 2600, c, effectLine(pu));   // v5:clarity
       const tier = pu.rarity === 'epic' || pu.rarity === 'legendary' ? 'epic' : pu.rarity === 'rare' ? 'rare' : 'common';
       this._moment({ impact: `arm-${tier}`, say: `pu-${pu.id}` });
     }
@@ -1511,9 +1583,9 @@ export class ArcadeUI {
     const reasons = (Array.isArray(ev.reasons) ? ev.reasons : []).filter((r) => r != null && String(r).trim()).slice(0, 3);
     // a trick was on this shot (the grade's `gust`): it leads the line
     const gustMph = fin(ev.gust?.mph);
-    if (gustMph) { reasons.unshift(`💨 ${Math.round(gustMph)} mph gust`); reasons.length = Math.min(reasons.length, 3); }
+    if (gustMph) { reasons.unshift(`💨 ${U.speed(gustMph)} gust`); reasons.length = Math.min(reasons.length, 3); }   // v5:units
     if (reasons.length) at(620, () => {
-      this.reasonsEl.innerHTML = reasons.map((r) => `<span>${esc(String(r).slice(0, 48))}</span>`).join('<i>·</i>');
+      this.reasonsEl.innerHTML = reasons.map((r) => `<span>${esc(U.text(String(r)).slice(0, 48))}</span>`).join('<i>·</i>');   // v5:units (the reasons are the server's sentences)
       this.reasonsEl.className = 'arc-reasons in';
     });
 
@@ -1644,10 +1716,11 @@ export class ArcadeUI {
     });
   }
 
-  _flash(text, kind = '', ms = 1800, color = null) {
+  _flash(text, kind = '', ms = 1800, color = null, sub = '') {
     const f = this.flashEl;
     f.className = `arc-flash k-${kind}`;
     f.textContent = text;
+    if (sub) f.append(el('small', 'arc-flash-sub', sub));   // v5:clarity a second, smaller line (what an armed ball does)
     if (color) f.style.setProperty('--c', color); else f.style.removeProperty('--c');
     f.style.setProperty('--ms', `${ms}ms`);
     void f.offsetWidth; f.classList.add('in');
@@ -1661,7 +1734,7 @@ export class ArcadeUI {
   _record(rec) {
     const said = setTimeout(() => this._say('m-new-record'), this.reduced ? 80 : 275);   // as the line slams in
     this.hudTimers.add(said);
-    this.reasonsEl.innerHTML = `<span>🏆 NEW RECORD</span><i>·</i><span>${esc(rec.label)}</span>${rec.value ? `<i>·</i><b class="num">${esc(rec.value)}</b>` : ''}`;
+    this.reasonsEl.innerHTML = `<span>🏆 NEW RECORD</span><i>·</i><span>${esc(rec.label)}</span>${rec.value ? `<i>·</i><b class="num">${esc(U.text(rec.value))}</b>` : ''}`;
     this.reasonsEl.className = 'arc-reasons record in';
     this._burst({ confetti: 30, fireworks: 0 });
   }
@@ -1710,7 +1783,7 @@ export class ArcadeUI {
     later(520, () => { C.classList.add('open'); this._cue('chest-open', { intensity: 1 }); });   // the lid flies up on this frame
     kinds.forEach(([id, count], i) => later(760 + i * 1250, () => {
       const pu = this.catalogue.find((p) => p.id === id) || { id, name: String(id), emoji: '✨', rarity: 'common', color: '#ffd21f', kind: 'ball' };
-      prize.innerHTML = `${this._tok({ pu, count: null, state: 'ready' })}<b>${esc(ballName(pu))}${count > 1 ? ` <i>×${count}</i>` : ''}</b><em class="arc-rar r-${esc(pu.rarity || 'common')}">${esc(String(pu.rarity || 'common').toUpperCase())}</em>`;
+      prize.innerHTML = `${this._tok({ pu, count: null, state: 'ready' })}<b>${esc(ballName(pu))}${count > 1 ? ` <i>×${count}</i>` : ''}</b><em class="arc-rar r-${esc(pu.rarity || 'common')}">${esc(String(pu.rarity || 'common').toUpperCase())}</em><span class="arc-does">${esc(effectLine(pu))}</span>`;   // v5:clarity
       prize.className = 'arc-chest-prize';
       void prize.offsetWidth; prize.classList.add('pop');
       if (i > 0) this._cue('trophy-tick', { intensity: 0.8 });   // the first ball rides the chest opening
@@ -1732,12 +1805,13 @@ export class ArcadeUI {
     const goal = Math.max(1, Number(c.goal) || 1);
     const prog = clamp(Number(c.progress) || 0, 0, goal);
     const done = !!c.done || prog >= goal;
-    row.querySelector('.arc-ch-text').textContent = String(c.text || '').slice(0, 44);
+    row.querySelector('.arc-ch-text').textContent = U.text(String(c.text || '')).slice(0, 44);   // v5:units "Carry a drive 200 yards" reads "183 metres" (the threshold itself stays 200 yards)
     const rew = [];
     if (c.reward && Number(c.reward.coins) > 0) rew.push(`🪙${fmtInt(Number(c.reward.coins))}`);
     if (c.reward && Array.isArray(c.reward.balls)) for (const b of c.reward.balls.slice(0, 3)) rew.push((this.catalogue.find((p) => p.id === b) || {}).emoji || '🎁');
     row.querySelector('.arc-ch-rew').textContent = rew.join(' ');
-    row.querySelector('.arc-ch-n').textContent = done ? '✔' : `${fmtInt(prog)}/${fmtInt(goal)}`;
+    const inYards = /^yards-/.test(String(c.id || ''));   // v5:units a challenge that counts yards shows its count in the player's units
+    row.querySelector('.arc-ch-n').textContent = done ? '✔' : `${fmtInt(inYards ? U.yd(prog) : prog)}/${fmtInt(inYards ? U.yd(goal) : goal)}`;
     row.classList.toggle('done', done);
     return done ? 1 : prog / goal;
   }

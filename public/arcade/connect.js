@@ -26,8 +26,16 @@
 // (the choice is remembered, so the wizard runs once) and POST /api/connect/probe {on}
 // (while HIT A BALL is up every swing is shown here and played in no game).
 //
+// v4:nova A launch monitor on the 'nova' route (an Open Launch NOVA) has no connector: the
+// game finds it on the network and connects to it. Its steps follow the hub's live state
+// (status.nova, lib/connect.js): SEARCHING FOR YOUR NOVA..., FOUND: <name> with a tick, a
+// list to choose from when several answer, and when none does, why that may be and a
+// field to type its address (POST /api/connect/nova { pick } or { manual }).
+//
 // The flow is a pure state machine (reduce) so it runs under Node; the class draws it.
 // Classes are prefixed cn-.
+
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 export const TIER_ORDER = ['tested', 'expected', 'community', 'unsupported'];
 const BRAND_COLS = 7;
@@ -104,8 +112,48 @@ export function ticksIn(status, deviceId) {
   return out;
 }
 
+/**
+ * v4:nova What a status says about a device the game connects to by itself (the 'nova'
+ * route), as the steps screen needs it, or null when the status is not about that device:
+ *   { state, devices: [{ key, label, where, on }], ask, search, manual }
+ * devices: the list to choose from (only when several answered; `on`: the one in use).
+ * ask: show the field for typing its address (nothing was found, the search cannot run, the
+ * NOVA it found does not answer or has dropped, or an address is in force and has not
+ * connected). search: offer SEARCH AGAIN (an address is in force; or v6: the search cannot
+ * run, or the NOVA found does not answer or has dropped). manual: the typed address, or null.
+ */
+const STUCK = new Set(['unreachable', 'no-discovery']);   // v6 the states that used to be a dead end
+export function novaIn(status, deviceId) {
+  const n = status && status.nova;
+  if (!n || !status.device || status.device.id !== deviceId) return null;
+  const list = Array.isArray(n.devices) ? n.devices : [];
+  const using = n.device && !n.device.manual ? n.device.key : null;
+  const manual = n.manual ? String(n.manual) : null;
+  return {
+    state: String(n.state || ''),
+    devices: list.length > 1 ? list.map((d) => ({
+      key: String(d.key),
+      label: d.serial && !String(d.name).includes(d.serial) ? `${d.name} (${d.serial})` : String(d.name),
+      where: String(d.address || ''),
+      on: d.key === using,
+    })) : [],
+    ask: !n.connected && (!!manual || n.state === 'not-found' || STUCK.has(String(n.state))),
+    search: !!manual || (!n.connected && STUCK.has(String(n.state))),
+    manual,
+  };
+}
+
+/** The buttons the NOVA box adds to a steps screen: one per device to choose from, the address field, SEARCH AGAIN. */
+function novaButtons(state) {
+  const n = state.nova;
+  if (!n) return [];
+  return [...n.devices.map((_, i) => `pick-${i}`), ...(n.ask ? ['address'] : []), ...(n.search ?? n.manual ? ['search'] : [])];   // SEARCH AGAIN as long as a typed address is in force, connected or not, and (v6) when the NOVA does not answer or the search cannot run
+
+}
+const inNovaBox = (id) => /^pick-\d+$/.test(id) || id === 'address' || id === 'search';
+
 export function initialState() {
-  return { screen: 'loading', brandId: null, deviceId: null, step: 0, cursor: 0, linked: false, sinceSeq: 0, shot: null, ticks: {}, effects: [] };
+  return { screen: 'loading', brandId: null, deviceId: null, step: 0, cursor: 0, linked: false, sinceSeq: 0, shot: null, ticks: {}, nova: null, effects: [] };
 }
 
 /** The buttons of a screen, in order; the last one is where the cursor starts. */
@@ -114,7 +162,7 @@ export function buttonsOf(state, cat) {
     case 'steps': {
       const dev = deviceOf(cat, state.deviceId);
       const last = !dev || state.step >= dev.steps.length - 1;
-      return ['back', ...(downloadFor(dev, state.step) ? ['get'] : []), state.linked || last ? 'to-hit' : 'next'];
+      return ['back', ...(downloadFor(dev, state.step) ? ['get'] : []), ...novaButtons(state), state.linked || last ? 'to-hit' : 'next'];
     }
     case 'unsupported': return ['back', 'try'];
     case 'hit': return state.shot ? ['again', 'looks-right'] : ['back', 'skip-ball'];
@@ -157,7 +205,11 @@ function settle(state, cat) {
   const buttons = buttonsOf(state, cat);
   const get = buttons.indexOf('get');
   const wantGet = get >= 0 && !state.linked && (state.ticks || {})[state.step] !== true;
-  return { ...state, cursor: wantGet ? get : buttons.length - 1 };
+  // v4:nova several devices answered and none is in use: on the first of them. Nothing found: on the address field.
+  const n = !state.linked ? state.nova : null;
+  const pick = n && n.devices.length && !n.devices.some((d) => d.on) ? buttons.indexOf('pick-0') : -1;
+  const address = n && n.ask && !n.manual ? buttons.indexOf('address') : -1;
+  return { ...state, cursor: wantGet ? get : pick >= 0 ? pick : address >= 0 ? address : buttons.length - 1 };
 }
 
 function openDevice(state, cat, id, effects) {
@@ -166,7 +218,7 @@ function openDevice(state, cat, id, effects) {
   if (id !== 'other' && dev && dev.tier === 'unsupported') {
     return goto(state, 'unsupported', { deviceId: id, cursor: 1 });
   }
-  return settle(goto(state, 'steps', { deviceId: id, step: 0, linked: false, shot: null, ticks: {} }), cat);
+  return settle(goto(state, 'steps', { deviceId: id, step: 0, linked: false, shot: null, ticks: {}, nova: null }), cat);
 }
 
 /**
@@ -196,6 +248,13 @@ export function reduce(state, action, cat) {
       const was = s.ticks || {};
       const ticks = ticksIn(st, s.deviceId);
       let n = JSON.stringify(ticks) === JSON.stringify(was) ? s : { ...s, ticks };
+      // v4:nova what the game's own search found: the cursor moves only when the buttons do
+      const nova = novaIn(st, s.deviceId);
+      if (JSON.stringify(nova) !== JSON.stringify(s.nova || null)) {
+        const had = buttonsOf(n, cat).join();
+        n = { ...n, nova };
+        if (buttonsOf(n, cat).join() !== had) n = settle(n, cat);
+      }
       if (st.connected && !n.linked) n = settle({ ...n, linked: true }, cat);
       else if (!st.connected && n.linked) n = settle({ ...n, linked: false }, cat);
       // a step the game has just seen done: on to the next one it has not
@@ -288,6 +347,16 @@ export function reduce(state, action, cat) {
     const buttons = buttonsOf(s, cat);
     const id = action.type === 'press' ? action.id : buttons[clamp(index, 0, buttons.length - 1)];
     if (!buttons.includes(id)) return out(s);
+    // v4:nova the NOVA box: use one of the devices that answered, type an address, or search again
+    if (/^pick-\d+$/.test(id)) {
+      const d = s.nova && s.nova.devices[+id.slice(5)];
+      if (!d) return out(s);
+      cue('ui-confirm');
+      effects.push({ type: 'nova', body: { pick: d.key } });
+      return out(s);
+    }
+    if (id === 'address') { cue('ui-tick'); effects.push({ type: 'ask-address' }); return out(s); }
+    if (id === 'search') { cue('ui-confirm'); effects.push({ type: 'nova', body: { search: true } }); return out(s); }   // v6: from the start (was { manual: null }, which did nothing without a typed address)
     switch (id) {
       case 'back': return reduce(s, { type: 'back' }, cat);
       case 'next': cue('ui-tick'); return out(settle({ ...s, step: s.step + 1 }, cat));
@@ -325,6 +394,16 @@ export function reduce(state, action, cat) {
 export function lightOf(status, { screen = 'steps' } = {}) {
   if (!status) return { tone: 'wait', title: 'CHECKING', help: '' };
   const cause = status.cause || null;
+  // v4:nova the game's own connection to a NOVA: no connector, and no "ready" message to wait for
+  if (status.connected && status.source === 'nova') {
+    if (cause && cause.id === 'nova-no-shots' && screen === 'hit') return { tone: 'ok', title: cause.title, help: cause.help };
+    const name = status.nova && status.nova.device && status.nova.device.name ? String(status.nova.device.name).toUpperCase() : 'YOUR NOVA';
+    return { tone: 'ok', title: `CONNECTED: ${name} ✓`, help: screen === 'hit' ? 'Hit a ball.' : status.ready ? 'The game is reading its shots.' : 'Hit a test ball to check it.' };
+  }
+  if (!status.connected && cause && /^nova-/.test(cause.id)) {
+    const tone = /^nova-(connecting|choose)$/.test(cause.id) ? 'ok' : /^nova-(searching|off)$/.test(cause.id) ? 'wait' : 'warn';
+    return { tone, title: tone === 'ok' ? `${cause.title} ✓` : cause.title, help: cause.help };   // found: a tick
+  }
   if (status.connected) {
     const from = status.source === 'foresight' ? 'FORESIGHT CONNECTOR FOUND' : 'CONNECTOR CONNECTED';
     if (cause && cause.id === 'no-shots' && screen === 'hit') return { tone: 'ok', title: cause.title, help: cause.help };
@@ -339,16 +418,18 @@ export function lightOf(status, { screen = 'steps' } = {}) {
 export function shotText(shot) {
   if (!shot) return null;
   const n = (v, d = 0) => (v === null || v === undefined ? '--' : (d ? v.toFixed(d) : String(Math.round(v))));
+  const kmh = (v, d = 0) => (v === null || v === undefined ? v : U.mph(v, d));   // v5:units the speed in the player's units (mph: the number itself)
   const side = shot.hla === null || shot.hla === undefined || Math.abs(shot.hla) < 0.05 ? '' : (shot.hla > 0 ? ' R' : ' L');
   return {
-    headline: `WE SEE YOU: ${n(shot.speedMph)} MPH`,
+    headline: `WE SEE YOU: ${n(kmh(shot.speedMph))} ${U.mphWord(true)}`,
     stats: [
-      { label: 'BALL SPEED', value: n(shot.speedMph, 1), unit: 'MPH' },
+      { label: 'BALL SPEED', value: n(kmh(shot.speedMph, 1), 1), unit: U.mphWord(true) },
       { label: 'LAUNCH', value: n(shot.vla, 1), unit: 'DEG UP' },
       { label: 'DIRECTION', value: shot.hla === null || shot.hla === undefined ? '--' : Math.abs(shot.hla).toFixed(1), unit: `DEG${side}` },
       { label: 'SPIN', value: n(shot.totalSpin), unit: 'RPM' },
     ],
-    issues: (shot.check && shot.check.issues) || [],
+    // v6:units lib/connect.js writes these in mph: the card says them in the player's units too
+    issues: ((shot.check && shot.check.issues) || []).map((i) => ({ ...i, text: U.text(i.text) })),
   };
 }
 
@@ -359,6 +440,7 @@ const TIER_LABEL = { tested: 'TESTED', expected: 'EXPECTED TO WORK', community: 
 const BUTTON_TEXT = {
   back: '‹ BACK', next: 'NEXT STEP ›', get: 'GET THE CONNECTOR ›', 'to-hit': 'HIT A BALL ›', try: 'TRY IT WITH TEST SWINGS ›',
   again: 'HIT ANOTHER', 'looks-right': 'LOOKS RIGHT ›', 'skip-ball': 'SKIP THE TEST BALL ›', play: 'PLAY ›',
+  address: 'TYPE ITS ADDRESS ›', search: 'SEARCH AGAIN',   // v4:nova
 };
 const GO = new Set(['next', 'to-hit', 'try', 'looks-right', 'play']);
 const tierChip = (tier) => (tier ? `<i class="cn-tier cn-tier-${esc(tier)}">${TIER_LABEL[tier] || ''}</i>` : '');
@@ -388,6 +470,8 @@ export class ConnectWizard {
     this.finished = false;
     this.disposed = false;
     this.panel = null;
+    this.novaDraft = null;   // v4:nova what is typed in the address field (kept across redraws)
+    this.novaNote = '';      // ...and what the game answered when it was not an address
     if (css) addCss(this.doc);
 
     this.el = this.doc.createElement('div');
@@ -402,6 +486,17 @@ export class ConnectWizard {
     this.doc.addEventListener('keydown', this._onKey, true);
     this.el.addEventListener('click', this._onClick);
     this.el.addEventListener('mouseover', this._onOver);
+    // v4:nova the address field: what is typed is kept, Enter sends it, Esc leaves it, and no key typed there reaches the page
+    this.el.addEventListener('input', (e) => { if (e.target && e.target.matches && e.target.matches('[data-cn-address]')) { this.novaDraft = e.target.value; this.novaNote = ''; } });
+    for (const type of ['keydown', 'keyup', 'keypress']) {
+      this.el.addEventListener(type, (e) => {
+        if (!e.target || !e.target.matches || !e.target.matches('[data-cn-address]')) return;
+        e.stopPropagation();
+        if (type !== 'keydown') return;
+        if (e.key === 'Enter') { e.preventDefault(); this._sendAddress(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); }
+      });
+    }
     if (events && events.addEventListener) events.addEventListener('connect', this._onEvent);
     this.poll = setInterval(() => this._refresh(), pollMs);
     this.renew = setInterval(() => { if (this.state.screen === 'hit') this._probe(true); }, 30000);
@@ -457,7 +552,7 @@ export class ConnectWizard {
     const before = this.state;
     const next = reduce(before, { type: 'status', status: st }, this.cat);
     const moved = next.screen !== before.screen || next.linked !== before.linked || next.shot !== before.shot
-      || next.step !== before.step || next.ticks !== before.ticks;
+      || next.step !== before.step || next.ticks !== before.ticks || next.nova !== before.nova;
     this._apply(next, { full: moved });
   }
 
@@ -470,6 +565,34 @@ export class ConnectWizard {
   _open(url) {
     if (!/^https:\/\//.test(String(url || ''))) return;
     try { (this.doc.defaultView || globalThis).open(url, '_blank', 'noopener,noreferrer'); } catch (_) { /* nowhere to open it */ }
+  }
+
+  /** v4:nova Tell the hub which NOVA to use, an address to try, or (manual: null) to search again. */
+  _nova(body) {
+    this._post('/api/connect/nova', body).then((st) => {
+      if (this.disposed) return;
+      if (st && st.ok) {
+        this.novaNote = '';
+        if (body.manual === null) this.novaDraft = null;
+        this._onStatus(st);
+      } else {
+        this.novaNote = (st && st.error) || 'The game did not answer. Try again.';
+        this._render();
+      }
+    });
+  }
+  _sendAddress() {
+    const input = this.el.querySelector('[data-cn-address]');
+    const text = input ? String(input.value).trim() : '';
+    if (!text) { this.novaNote = 'Type the address first, like 192.168.1.50'; this._render(); this._focusAddress(); return; }
+    this.novaDraft = text;
+    this._cue('ui-confirm');
+    this._nova({ manual: text });
+  }
+  _focusAddress() {
+    const input = this.el.querySelector('[data-cn-address]');
+    if (!input || this.doc.activeElement === input) return;
+    try { input.focus(); input.select(); } catch (_) { /* nothing to focus */ }
   }
 
   _dispatch(action) {
@@ -490,10 +613,12 @@ export class ConnectWizard {
       else if (e.type === 'save-device') this._post('/api/connect/device', { id: e.id }).then((st) => { if (st && st.ok) this._onStatus(st); });
       else if (e.type === 'probe') this._probe(e.on);
       else if (e.type === 'open') this._open(e.url);
+      else if (e.type === 'nova') this._nova(e.body);   // v4:nova
       else if (e.type === 'done') this._finish();
     }
     if (this.finished) return;
     if (full) this._render(); else this._renderLive();
+    if (effects.some((e) => e.type === 'ask-address')) this._focusAddress();   // v4:nova after the redraw: the field is new
   }
 
   _finish() {
@@ -542,6 +667,9 @@ export class ConnectWizard {
     this._dispatch(action);
   }
   _click(e) {
+    // v4:nova the address field takes its own clicks; CONNECT sends what is typed in it
+    if (e.target.closest && e.target.closest('[data-cn-address]')) return;
+    if (e.target.closest && e.target.closest('[data-cn-go]')) { this._sendAddress(); return; }
     const el = e.target.closest ? e.target.closest('[data-cn-item], [data-cn-btn]') : null;
     if (!el || !this.el.contains(el)) return;
     if (el.dataset.cnBtn) this._dispatch({ type: 'press', id: el.dataset.cnBtn });
@@ -578,7 +706,14 @@ export class ConnectWizard {
       brands: () => this._brands(), models: () => this._models(), steps: () => this._steps(),
       unsupported: () => this._unsupported(), hit: () => this._hit(), done: () => this._done(),
     }[s.screen];
+    // v4:nova a redraw while an address is being typed: the field keeps its text (novaDraft) and its caret
+    const active = this.doc.activeElement;
+    const caret = active && active.matches && active.matches('[data-cn-address]') ? active.selectionStart : null;
     this.el.innerHTML = html ? html() : '';
+    if (caret !== null) {
+      const input = this.el.querySelector('[data-cn-address]');
+      if (input) { try { input.focus(); input.setSelectionRange(caret, caret); } catch (_) { /* no caret to restore */ } }
+    }
     this._markCursor();
     this._renderLive();
     if (s.screen === 'steps') this._mountPanel();
@@ -609,7 +744,29 @@ export class ConnectWizard {
     const dl = list.includes('get') ? downloadFor(deviceOf(this.cat, s.deviceId), s.step) : null;
     const main = dl && !s.linked && (s.ticks || {})[s.step] !== true ? 'get' : null;
     const text = (id) => (id === 'get' && dl ? `${esc(dl.label)} ›` : BUTTON_TEXT[id]);
-    return `<nav class="cn-btns">${list.map((id, i) => `<button type="button" class="cn-btn${(main ? id === main : GO.has(id)) ? ' cn-go' : ''}" data-cn-btn="${id}" data-cn-item="${i}">${text(id)}</button>`).join('')}</nav>`;
+    // v4:nova the NOVA box draws its own buttons (_novaBox); each keeps its place in the list, so the arrows reach it
+    return `<nav class="cn-btns">${list.map((id, i) => (inNovaBox(id) ? '' : `<button type="button" class="cn-btn${(main ? id === main : GO.has(id)) ? ' cn-go' : ''}" data-cn-btn="${id}" data-cn-item="${i}">${text(id)}</button>`)).join('')}</nav>`;
+  }
+
+  /** v4:nova Under a NOVA's steps: the devices to choose from when several answered, and the field for typing its address. */
+  _novaBox() {
+    const s = this.state, n = s.nova;
+    if (!n || (!n.devices.length && !n.ask && !n.manual)) return '';
+    const list = buttonsOf(s, this.cat);
+    const search = (n.search ?? n.manual) ? `<button type="button" class="cn-btn" data-cn-btn="search" data-cn-item="${list.indexOf('search')}">${BUTTON_TEXT.search}</button>` : '';
+    const picks = n.devices.length ? `<h3>WHICH ONE IS YOURS?</h3>
+      <div class="cn-nova-list">${n.devices.map((d, i) => `<button type="button" class="cn-btn cn-pick${d.on ? ' cn-pick-on' : ''}" data-cn-btn="pick-${i}" data-cn-item="${list.indexOf(`pick-${i}`)}"><b>${esc(d.label)}</b><small>${d.on ? 'IN USE · ' : ''}${esc(d.where)}</small></button>`).join('')}</div>` : '';
+    const draft = this.novaDraft !== null ? this.novaDraft : String(n.manual || '').replace(/:2921$/, '');
+    const form = n.ask ? `<h3>${n.manual ? 'THE ADDRESS THE GAME IS TRYING' : 'OR TYPE THE NOVA\'S ADDRESS'}</h3>
+      <div class="cn-nova-form" data-cn-free>
+        <input type="text" data-cn-address data-cn-item="${list.indexOf('address')}" inputmode="url" spellcheck="false" autocomplete="off" maxlength="80" placeholder="192.168.1.50" value="${esc(draft)}" aria-label="The NOVA's address">
+        <button type="button" class="cn-btn cn-go" data-cn-go>CONNECT ›</button>
+        ${search}
+      </div>
+      <p${this.novaNote ? ' class="cn-warn"' : ''}>${this.novaNote ? esc(this.novaNote) : 'YOUR ROUTER\'S LIST OF DEVICES SHOWS IT. <kbd>ENTER</kbd> TO TYPE, <kbd>ENTER</kbd> AGAIN TO CONNECT.'}</p>`
+      // connected to a typed address: say so, and offer the way back to the search
+      : n.manual ? `<h3>USING THE ADDRESS YOU TYPED</h3><div class="cn-nova-form"><b class="cn-nova-at">${esc(n.manual)}</b>${search}</div>` : '';
+    return `<section class="cn-nova">${picks}${form}</section>`;
   }
 
   _brands() {
@@ -628,7 +785,7 @@ export class ConnectWizard {
   _models() {
     const cat = this.cat, s = this.state;
     const brand = cat.brands.find((b) => b.id === s.brandId);
-    const how = (d) => (d.route === 'foresight-bridge' ? 'THROUGH GSPCONNECT, BUILT IN' : d.connector ? `WITH ${esc(d.connector.name.split(' (')[0]).toUpperCase()}` : 'NO WAY IN YET');
+    const how = (d) => (d.route === 'foresight-bridge' ? 'THROUGH GSPCONNECT, BUILT IN' : d.route === 'nova' ? 'NO CONNECTOR: THE GAME FINDS IT ITSELF' : d.connector ? `WITH ${esc(d.connector.name.split(' (')[0]).toUpperCase()}` : 'NO WAY IN YET');
     const tiles = devicesOf(cat, s.brandId).map((d, i) => `<button type="button" class="cn-tile cn-model" data-cn-item="${i}">
         ${tierChip(d.tier)}<b>${esc(d.name)}</b><span>${how(d)}</span></button>`).join('');
     return `${this._head(1, `${brand ? brand.name : ''}: WHICH ONE?`)}
@@ -662,7 +819,7 @@ export class ConnectWizard {
     const seen = (i) => (i !== s.step || !checked.has(i) ? '' : ticks[i] === true ? '<small class="cn-auto cn-auto-ok">DONE: THE GAME CAN SEE IT</small>' : '<small class="cn-auto">THE GAME TICKS THIS WHEN IT SEES IT</small>');
     const steps = dev.steps.map((t, i) => `<li class="${i === s.step ? 'cn-now' : i < s.step ? 'cn-was' : ''}${ticks[i] === true ? ' cn-ok' : ''}"><i>${ticks[i] === true ? '✓' : i + 1}</i><span>${esc(t)}${seen(i)}</span></li>`).join('');
     const caution = guide && guide.warning ? `<p class="cn-caution"><b>GOOD TO KNOW</b>${esc(guide.warning)}</p>` : '';
-    const connector = dev.connector ? `<p class="cn-connector"><span>CONNECTOR</span><b>${esc(dev.connector.name)}</b>${/^https:/.test(dev.connector.url) ? `<a href="${esc(dev.connector.url)}" target="_blank" rel="noopener noreferrer">${esc(dev.connector.url.replace(/^https:\/\//, ''))}</a>` : ''}</p>` : '';
+    const connector = dev.connector ? `<p class="cn-connector"><span>${dev.route === 'nova' ? 'NO CONNECTOR NEEDED' : 'CONNECTOR'}</span><b>${esc(dev.connector.name)}</b>${/^https:/.test(dev.connector.url) ? `<a href="${esc(dev.connector.url)}" target="_blank" rel="noopener noreferrer">${esc(dev.connector.url.replace(/^https:\/\//, ''))}</a>` : ''}</p>` : '';
     const needs = (dev.needs || []).length ? `<div class="cn-needs"><span>YOU NEED</span><ul>${dev.needs.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : '';
     const notes = (dev.notes || []).slice(0, 2).map((n) => `<li>${esc(n)}</li>`).join('');
     return `${this._head(2, 'GET CONNECTED', `<b>${esc(name)}</b>${tierChip(dev.tier)}`)}
@@ -670,6 +827,7 @@ export class ConnectWizard {
         <section class="cn-main">
           <ol class="cn-steps">${steps}</ol>
           ${this._values(dev)}
+          ${dev.route === 'nova' ? this._novaBox() : ''}
         </section>
         <aside class="cn-side">
           <div data-cn-light class="cn-light"></div>
@@ -677,7 +835,7 @@ export class ConnectWizard {
         </aside>
       </div>
       ${this._buttons()}
-      <footer class="cn-keys${buttonsOf(s, cat).includes('get') ? ' cn-keys-far' : ''}">${buttonsOf(s, cat).includes('get') ? '<span><kbd>ENTER</kbd> SELECT</span>' : `<span><kbd>ENTER</kbd> ${s.linked ? 'HIT A BALL' : 'NEXT'}</span>`}<span><kbd>ESC</kbd> BACK</span></footer>`;
+      <footer class="cn-keys${buttonsOf(s, cat).includes('get') ? ' cn-keys-far' : ''}">${buttonsOf(s, cat).includes('get') || buttonsOf(s, cat).some(inNovaBox) ? '<span><kbd>←→</kbd> CHOOSE</span><span><kbd>ENTER</kbd> SELECT</span>' : `<span><kbd>ENTER</kbd> ${s.linked ? 'HIT A BALL' : 'NEXT'}</span>`}<span><kbd>ESC</kbd> BACK</span></footer>`;
   }
 
   _unsupported() {

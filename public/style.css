@@ -304,6 +304,17 @@ kbd {
 .sc-fb:empty, .pl-fb:empty { display: none; }
 .sc-why { font-size: 11.5px; color: var(--dim); margin: 7px 0 10px; line-height: 1.35; }
 .sc-why:empty { display: none; }
+/* v5:clarity the aim mark's distance (blue, as the mark on the map) and the gadgets on the aim line */
+.sc-aim, .sc-gad { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 9px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sc-aim.hidden, .sc-gad.hidden { display: none; }
+.sc-aim .lbl { color: #35d6ff; width: 100%; }
+.sc-aim > b { font-size: 30px; line-height: 1; color: #35d6ff; }
+.sc-aim-plays, .sc-aim-club { font-family: var(--num); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--dim); width: 100%; }
+.sc-aim-plays b { font-size: 15px; color: var(--text); letter-spacing: 0; }
+.sc-aim-club i { font-style: normal; color: var(--text); }
+.sc-gad .lbl { width: 100%; color: var(--accent); }
+.sc-gad-row { font-family: var(--num); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; width: 100%; display: flex; justify-content: space-between; gap: 10px; }
+.sc-gad-row i { font-style: normal; font-size: 16px; color: var(--text); }
 .sc-row { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .sc-row b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

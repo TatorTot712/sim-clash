@@ -1,9 +1,11 @@
 // Open-Birdie UI glue: SSE <-> HUD <-> 3D scene.
 import { GolfScene } from './render/scene.js';
+import { swingKind } from './render/golfer.js';   // v6:golfer which swing a rival's club and distance call for
 import { restBallLook, shotBallSkin } from './render/ball-skins.js';   // v2:look the ball takes the look of the armed power-up ball
 import { loadHdBundle } from './render/hd-bundle.js';
 import { buildHdAckEvidence, validateHdPolicy, waitForCaptureReady } from './render/capture-readiness.js';
 import { toPar, forwardLabel, verdict } from './scoring.mjs';
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 import { FlightView } from './flight-view.js';
 import { AimMap } from './aim-map.js';
 import { ConditionsUI } from './conditions-ui.js';
@@ -27,6 +29,7 @@ import { replayOffer, replayBeatMs } from './arcade/replay-core.js';
 // Match mode (public/arcade/match.js, docs/match.md): a head-to-head on this bay.
 import { MatchUI } from './arcade/match.js';
 import { PartyUI } from './arcade/party.js';   // v3:modes PARTY: the match UI for two to four players (it IS the match UI; a head-to-head is drawn as before)
+import { RivalUI } from './arcade/rival.js';   // v5:rival RIVALS: the same match UI again, with the ladder and the rival's box (a match without a rival is drawn as before)
 import { initShell } from './arcade/shell.js';   // v2:shell the game product's front end: title screen, main menu, solo, the in-game chrome
 import { mountForesightPanel } from './arcade/foresight-panel.js';   // v2:bridge the Foresight bridge's status and switch (docs/foresight-bridge.md)
 import { mountSeeOver } from './arcade/seeover.js';   // v2:seeover the see-over address camera's button and key (V)
@@ -146,8 +149,8 @@ segmented($('seg-sky'), SKY_ORDER.map((k) => [k, k === 'golden' ? 'Golden' : k =
 // ---------- lining up: conditions, aim map, prediction ----------
 const conditions = new ConditionsUI({ onOpen: () => closeMenu() });
 const aimMap = new AimMap($('aim-canvas'), {
-  onAim: (v) => lineup.setAim(v, { commit: false }),
-  onAimEnd: (v) => lineup.setAim(v),
+  onAim: (v, mark) => { lineup.setMark(mark); lineup.setAim(v, { commit: false }); },   // v5:clarity the map also says how far out the pointer is: the aim mark
+  onAimEnd: (v, mark) => { lineup.setMark(mark); lineup.setAim(v); },
   onPlan: (pt) => lineup.setLayup(pt),
 });
 const lineup = new Lineup({
@@ -160,6 +163,8 @@ segmented($('seg-gimme'), [['0', 'Off'], ['2', '2 ft'], ['3', '3 ft'], ['5', '5 
   markSeg($('seg-gimme'), v);
   fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gimmeFt: +v }) }).catch(() => {});
 });
+// v5:units the gimme's choices read in the player's units (the value stays feet)
+U.onUnits(() => { for (const b of $('seg-gimme').querySelectorAll('button')) if (+b.dataset.value) b.textContent = U.feet(+b.dataset.value); });
 segmented($('seg-autoclub'), [['on', 'On'], ['off', 'Off']], lineup.autoClub ? 'on' : 'off', (v) => {
   lineup.autoClub = v === 'on';
   writeAutoClub(lineup.autoClub);
@@ -238,13 +243,13 @@ function applyState(s) {
     const green = greenGame(pr);
     setStat('hud-hole', closest ? 'HOLE' : 'MODE', closest ? `${pr.holeRef}` : PRACTICE_SHORT[pr.mode]);
     setStat('hud-par', green ? 'HOLE' : 'PAR', green ? `${pr.holeRef}` : closest ? '3' : '–');
-    setStat('hud-len', green ? 'TO CUP' : 'FLAG', !green ? `${pr.target.yd}y`
-      : pr.mode === 'putting' ? `${Math.round(s.distToPinYd * 3)} ft` : `${Math.round(s.distToPinYd)}y`);
+    setStat('hud-len', green ? 'TO CUP' : 'FLAG', !green ? `${U.yd(pr.target.yd)}${U.yShort()}`   // v5:units
+      : pr.mode === 'putting' ? U.feet(s.distToPinYd * 3) : `${Math.round(U.yd(s.distToPinYd))}${U.yShort()}`);
     setStat('hud-strokes', 'BALLS', pr.ballsTotal ? `${pr.ballsHit}/${pr.ballsTotal}` : `${pr.ballsHit}`);
   } else {
     setStat('hud-hole', 'HOLE', `${s.holeRef ?? s.hole}`); // real course hole number (1,9,10,18…), not play index
     setStat('hud-par', 'PAR', s.par);
-    setStat('hud-len', 'LENGTH', `${s.scorecardYd ?? s.lengthYd}y`); // the play tee's scorecard yardage when researched
+    setStat('hud-len', 'LENGTH', `${U.yd(s.scorecardYd ?? s.lengthYd)}${U.yShort()}`);   // v5:units // the play tee's scorecard yardage when researched
     setStat('hud-strokes', 'STROKES', s.strokes);
     const introKey = `${s.courseName}#${s.hole}`;
     if (introKey !== lastIntroKey && !s.over) { lastIntroKey = introKey; showHoleIntro(s); }
@@ -266,7 +271,7 @@ function applyState(s) {
       lastHoleKey = key;
       flightView.newHole(key);
       // the flag reads its yardage on the range, its hole number at a real cup
-      scene.setHole({ pin: s.pin, tee: s.tee, ref: pr ? (pr.target.yd ?? pr.holeRef) : (s.holeRef ?? s.hole) }, { x: s.ball.x, y: s.ball.y }, s.aimDeg);
+      scene.setHole({ pin: s.pin, tee: s.tee, ref: pr ? (pr.target.yd != null ? U.yd(pr.target.yd) : pr.holeRef) : (s.holeRef ?? s.hole) }, { x: s.ball.x, y: s.ball.y }, s.aimDeg);
     } else if (!animating) {
       scene.setBall(s.ball);
       scene.setAim(s.aimDeg);
@@ -291,7 +296,111 @@ function applyState(s) {
   prevOver = s.over;
   $('btn-practice').classList.toggle('hidden', !!s.over && !pr);
   updateMulligan();
+  try { rivalGolfer.sync(); } catch (_) { /* v6:golfer before the page is set up */ }
 }
+
+// v6:golfer The rival drawn at its ball (render/golfer.js, scene.showGolfer). It is there while
+// the ball on screen is the rival's and its turn is on (the server's 'rival' event); it takes
+// its swing so that the club meets the ball as the rival's shot arrives (the event says how
+// long the lining up lasts), and it is gone when the picture moves to the next ball. Only
+// rivals that have a model are drawn (GET /api/rival assets.golfer); the rest play as before.
+const RIVAL_SWING_LATE_MS = 120;   // about the server's own time from "swing" to the shot reaching the page (measured: 60 to 190 ms)
+// v6.2 the system's reduced-motion setting: the figure still swings, without the fidgets
+const reducedMotion = () => { try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+const rivalGolfer = {
+  phase: null, key: '', ready: null, swingKey: '', lineupAt: 0, committed: false,
+  // the rival's turn as the match UI last had it from the server (also on a page that loaded mid-turn)
+  get turn() { return matchUI.rvState && matchUI.rvState.turn ? matchUI.rvState.turn : null; },
+  onRival(st) {
+    const turn = st && st.turn ? st.turn : null;
+    if (turn && turn.phase === 'lineup' && this.phase !== 'lineup') {
+      this.lineupAt = performance.now();
+      // v6.2 a page that first hears of the line-up when it is already under way (it was
+      // reloaded mid-turn): the time already gone is taken off, so the swing is not late
+      // (the server's clock; on another machine at worst the swing is hurried, never stuck)
+      if (this.phase == null && Number.isFinite(turn.since) && Number.isFinite(turn.swingInMs)) this.lineupAt -= Math.max(0, Math.min(turn.swingInMs, Date.now() - turn.since));
+    }
+    this.phase = turn ? turn.phase : null;
+    this.sync();
+  },
+  // which rival's ball is on screen, if any
+  _seat() {
+    const m = matchUI.match;
+    if (!m || !m.vsRival && !(m.players || []).some((p) => p.rival)) return null;
+    if (m.phase !== 'play' && m.phase !== 'tiebreak') return null;
+    const seat = (m.players || []).find((p) => p.id === m.currentPlayerId);
+    if (!seat || !seat.rival || !state || !state.loaded || !state.player || state.player.id !== seat.id) return null;
+    const have = matchUI.rv && matchUI.rv.assets && Array.isArray(matchUI.rv.assets.golfer) ? matchUI.rv.assets.golfer : [];
+    return have.includes(seat.rival.id) ? seat.rival : null;
+  },
+  sync() {
+    if (!arcadeOn || visualCaptureEnabled || !scene.golfer || !scene.geo) return;
+    this._match();
+    // a ball is in the air: the figure stays as it is until the picture moves on. v6.2: the
+    // player's own HUD stays aside while the RIVAL's ball flies (it came back at impact, over the
+    // figure's follow-through and the flight); it comes back with the player's own ball
+    if (animating) { document.documentElement.classList.toggle('rv-turn', this.flying); return; }
+    const rival = this._seat();
+    // the player's own controls (the ball dock, the aim and club row) step aside while a rival is over its ball
+    document.documentElement.classList.toggle('rv-turn', Boolean(rival && (this.turn || this.key)));
+    if (!rival) { this.leave(); return; }
+    // its swing is under way: nothing about the NEXT turn (which the server may announce before
+    // this shot has even arrived) touches the figure until this shot is over (leave())
+    if (this.committed) return;
+    // (the server ends the turn just before it plays the shot: the figure stays for the shot that is on its way)
+    if (!this.turn) return;
+    const distM = Math.hypot(state.pin[0] - state.ball.x, state.pin[1] - state.ball.y);
+    const club = this.turn.club || (state.lie === 'green' ? 'PT' : distM > 175 ? 'DR' : 'I7');
+    const kind = swingKind({ club, isPutt: club === 'PT', distM });
+    // v6.2 how far this shot is meant to go (where it aims to finish, else the pin): the size of a chip or a putt
+    const tg = this.turn.target;
+    const goM = tg && Number.isFinite(tg.x) && Number.isFinite(tg.y) ? Math.hypot(tg.x - state.ball.x, tg.y - state.ball.y) : distM;
+    const key = `${rival.id}|${state.hole}|${state.strokes}|${state.ball.x.toFixed(1)},${state.ball.y.toFixed(1)}|${kind}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.ready = scene.showGolfer(`/arcade/rivals/${rival.id}/golfer.glb`, { kind, distM: goM, reduced: reducedMotion() }).catch(() => false);
+    }
+    if (this.turn.phase === 'lineup' && Number.isFinite(this.turn.swingInMs) && this.swingKey !== key) {
+      this.swingKey = key;
+      // The club is timed to arrive a little AFTER the shot is due: the shot's own arrival puts
+      // the clip on its impact frame (strike()), so the ball always leaves off the club face; a
+      // club that got there first would have swung through a ball that then sat a moment longer.
+      const due = this.lineupAt + this.turn.swingInMs + RIVAL_SWING_LATE_MS;
+      this.committed = true;
+      // (a shot that never comes, e.g. one the server could not play, does not leave the figure stuck in its finish)
+      clearTimeout(this.giveUp);
+      this.giveUp = setTimeout(() => { if (this.key === key && !animating) { this.leave(); this.sync(); } }, this.turn.swingInMs + 6000);
+      this.ready.then((ok) => { if (ok && this.key === key) scene.golfer.swing(Math.max(0, due - performance.now())); else if (this.key === key) this.committed = false; });
+    }
+  },
+  strike() { clearTimeout(this.giveUp); if (scene.golfer && scene.golfer.visible) scene.golfer.strike(); },
+  // the figure goes (its shot is over, or the ball on screen is no longer its own). v6.2 soft:
+  // it stays while the picture glides away from it (scene.hideGolfer), never vanishing in view
+  leave({ soft = false } = {}) { this.committed = false; clearTimeout(this.giveUp); if (this.key) { this.key = ''; this.swingKey = ''; this.ready = null; scene.hideGolfer({ soft }); } },
+  flying: false,   // v6.2 the ball in the air is the rival's (the 'shot' handler)
+  // v6.2 its ball has stopped while it is still on screen (a putt, a short chip: the picture has
+  // not gone far): its body reacts as its box does (the box's expression, just applied)
+  react(seqBefore) {
+    const box = matchUI.box;
+    if (!box || !scene.golfer || !scene.golfer.visible || box.animSeq === seqBefore) return;
+    scene.golfer.react(box.expression);
+  },
+  // v6.2 a match with a rival in it: the camera glides between balls, and the models of its
+  // rivals are loaded now (not on their first turn: no stall, no pop when the figure first shows)
+  _match() {
+    const m = matchUI.match;
+    const live = Boolean(m && (m.phase === 'play' || m.phase === 'tiebreak' || m.phase === 'intro' || m.phase === 'hole-result') && (m.players || []).some((p) => p.rival));
+    scene.glideOn = live;
+    if (!live) return;
+    const have = matchUI.rv && matchUI.rv.assets && Array.isArray(matchUI.rv.assets.golfer) ? matchUI.rv.assets.golfer : [];
+    this.preloaded ||= new Set();
+    for (const p of m.players) {
+      if (!p.rival || !have.includes(p.rival.id) || this.preloaded.has(p.rival.id)) continue;
+      this.preloaded.add(p.rival.id);
+      scene.preloadGolfer(`/arcade/rivals/${p.rival.id}/golfer.glb`);
+    }
+  },
+};
 
 async function loadGeometry() {
   const geo = await (await fetch('/api/course-geometry')).json();
@@ -458,13 +567,14 @@ if (arcadeOn && query.get('seeover') !== '0') {
 // ---------- match mode ----------
 // The server owns the match (lib/match.js); this is its lobby, VS header, ticker and
 // result screen. ?match=1 opens the lobby on load.
-const matchUI = new (PartyUI || MatchUI)({   // v3:modes
+const matchUI = new (RivalUI || PartyUI || MatchUI)({   // v3:modes (v5:rival)
   hud: $('hud'),
   // error answers carry their reason in the body ({ok: false, error}), so no r.ok test
   fetchJson: (url, opts) => fetch(url, opts).then((r) => r.json()).catch(() => null),
   toast: (main, sub) => { showToast(main, sub); $('toast').dataset.from = 'match'; /* v2:qa a match error stays visible over a match screen */ }, audio: arcadeAudio,   // v2:match-ui the announcer and SFX (null with ?sound=0)
   shotClock: 0,   // no shot clock: nobody wants a countdown while setting up to hit a real ball (was 45)
 });
+window.__birdie.matchUI = matchUI;   // v6:golfer v6.2 (tools that film a match: the RIVALS ladder, the box)
 // A match state that arrived while a ball was in the air waits for it to stop, so the
 // header never gives the result away (undefined: none waiting; null is "no match").
 let pendingMatch;
@@ -478,7 +588,11 @@ function matchResultHoldMs(shot, next) {
   const by = shot && shot.match ? shot.match.playerId : null;
   if (!arcadeOn || !by || !next || next.aborted) return 0;
   if (next.phase !== 'play' && next.phase !== 'tiebreak') return 0;
-  if (!next.currentPlayerId || next.currentPlayerId === by) return 0;
+  if (!next.currentPlayerId) return 0;
+  // v6.2 a rival that plays again (two shots in a row) is held on its result too: the figure
+  // stood at its next ball the instant the last one stopped, under that shot's own banner
+  const rivalAgain = next.currentPlayerId === by && (next.players || []).some((p) => p.id === by && p.rival);
+  if (next.currentPlayerId === by && !rivalAgain) return 0;
   // an epic banner (DRAINED IT!, HOLE IN ONE!!!) runs longer than the rest
   return shot.arcade && shot.arcade.callout && shot.arcade.callout.tone === 'epic' ? RESULT_HOLD_MS + 1300 : RESULT_HOLD_MS;
 }
@@ -490,6 +604,7 @@ function flushMatch() {
   arcade?.setMatch(matchUI.dockState ? matchUI.dockState(m) : m);   // v2:arcade-hud the ball dock becomes the loadout of whoever is up (null: back to solo) (v3:modes with who a trick goes to, in a party)
   if (arcadeOn) crowdOnMatch(m);   // v3:stadium a wave on the sudden-death intro, the works on a win
   if (arcadeOn) scene.worldEvents.matchUpdate(m);   // v3:living the match's beats: the leader's colours, SUDDEN DEATH, a knockout, the winner's sky
+  rivalGolfer.sync();   // v6:golfer whose ball is up may have changed
 }
 if (query.get('match') === '1') matchUI.openLobby();
 if (query.get('party') === '1') matchUI.openPartyLobby?.();   // v3:modes
@@ -531,7 +646,7 @@ function scheduleSlowmoAudio(sim, shot) {
     }, Math.max(0, step.at * 1000)));
   }
   for (const w of sim.slowmo || []) {
-    if (w.reason === 'strike' || w.reason === 'close') continue;   // too short, or too gentle, to announce
+    if (w.reason === 'close') continue;   // too gentle to announce
     slowmoTimers.push(setTimeout(() => { arcadeAudio.cue('slowmo-in'); arcadeAudio.duck?.(0.5, w.t1 - w.t0); }, w.t0 * 1000));
     slowmoTimers.push(setTimeout(() => arcadeAudio.cue('slowmo-out'), w.t1 * 1000));
   }
@@ -619,10 +734,18 @@ const simClash = !!shell;
 if (!simClash && query.get('connect') === '1') import('./arcade/connect.js').then((m) => m.ConnectWizard.overlay({ audio: arcadeAudio, events: es })).catch((err) => console.warn('[connect] the wizard did not load', err));
 es.addEventListener('state', (e) => {
   const s = JSON.parse(e.data);
+  if (s.settings?.units) U.setUnits(s.settings.units);   // v5:units the setting travels with the state (a state with no course loaded carries none: the units stay); a change redraws what is on screen (U.onUnits)
   arcade?.setGameState(s);
   matchUI.setGameState?.(s);   // v2:playability the match menu's DROP ON THE LINE
   if (animating) pendingState = s;
   else applyState(s);
+});
+// v5:units the units were switched: what is on screen is written again (the screens with their own listeners redraw themselves)
+U.onUnits(() => {
+  if (state) { arcade?.setGameState(state); matchUI.setGameState?.(state); }
+  try { if (arcade && arcade.snap) arcade.onState({}); } catch { /* the next snapshot draws it */ }   // the dock's effect lines, the challenges
+  if (state && state.loaded && !animating) applyState(state);
+  if (lastShot && lastShot.shot && !$('shotpanel').classList.contains('hidden')) showShotData(lastShot.shot, lastShot.plan, 'restore');
 });
 es.addEventListener('course', () => {
   loadGeometry(); closeCourseModal(); loadLibrary();
@@ -724,6 +847,7 @@ if (arcadeOn) {
   fetch('/api/arcade').then((r) => r.json()).then((a) => { ballLook.arcade = a; syncBallSkin(); }).catch(() => {});
   fetch('/api/match').then((r) => r.json()).then((m) => { ballLook.match = (m && m.match) || null; syncBallSkin(); }).catch(() => {});
 }
+es.addEventListener('rival', (e) => { try { const st = JSON.parse(e.data); matchUI.onRival?.(st); rivalGolfer.onRival(st); } catch (_) { /* the next one */ } });   // v5:rival the rival's turn, its face and its line (v6:golfer and its figure at the ball)
 // 'match' follows 'shot' at once, before the ball has flown: held until it stops
 es.addEventListener('match', (e) => {
   pendingMatch = JSON.parse(e.data);
@@ -736,6 +860,9 @@ es.addEventListener('shot', (e) => {
   const shot = arcadeOn ? arcadeShot(raw, state, { powerup: raw.arcade?.powerup || null }) : raw;
   if (replay) endReplay();    // a live ball mid-replay: back to the round's hole first
   cancelInstantReplay();      // v3:modes ... and an instant replay never delays a player who is ready: the live shot is played now
+  matchUI.onShotStart?.();    // v5:rival a ball is in the air: the rival's box holds its reaction until it stops
+  if (raw.source === 'bot') rivalGolfer.strike();   // v6:golfer the rival's club meets the ball on this very frame
+  rivalGolfer.flying = raw.source === 'bot';        // v6:golfer v6.2 (the player's HUD stays aside while it flies)
   const plan = lineup.pred;   // what this club was predicted to do, for the comparison
   lastShot = { shot, plan, savedId: null, mulled: false };
   showShotData(shot, plan);
@@ -752,6 +879,8 @@ es.addEventListener('shot', (e) => {
   clearTimeout(resultHold);   // v2:qa a new ball: the last shot's held result is history
   const settle = () => {
     animating = false;
+    rivalGolfer.flying = false;
+    rivalGolfer.leave({ soft: true }); rivalGolfer.sync();   // v6:golfer the figure leaves with its shot (v6.2 once the picture has glided off it), and comes back for its next
     flightView.finish();
     aimMap.setShot(pts);
     lineup.setFlying(false);
@@ -765,6 +894,7 @@ es.addEventListener('shot', (e) => {
     // another camera, before anything moves on: the game's state stays held back as it is while a ball is
     // in the air, and this very function runs again when the replay is over, skipped or not. In solo play
     // the replay is only offered (a chip, key P) and nothing waits.
+    if (!shot.replayed) { const seq = matchUI.box ? matchUI.box.animSeq : null; matchUI.onBallStopped?.(); if (raw.source === 'bot') rivalGolfer.react(seq); }   // v5:rival the result is known: the rival reacts (once: not again after the replay); v6.2 its figure too, when it is on screen
     if (!shot.replayed && instantReplay(shot, () => { shot.replayed = true; shotEnded(); })) return;
     // v2:qa In a match the next state belongs to the OTHER player: the camera would cut to
     // their ball the moment this one stops, with this shot's callout banner landing over
@@ -831,7 +961,7 @@ function showReplayChip(job, offer) {
   if (!chipEl) return;
   chipJob = job;
   chipEl.innerHTML = '<kbd>P</kbd>▶ REPLAY<span></span>';
-  chipEl.querySelector('span').textContent = offer.title || '';
+  chipEl.querySelector('span').textContent = U.text(offer.title || '');   // v5:units
   chipEl.classList.remove('rp-hidden');
   try { arcadeAudio?.cue?.('replay-offer'); } catch { /* a cue never breaks a shot */ }   // a soft pluck as the chip appears
   clearTimeout(chipTimer);
@@ -1033,8 +1163,11 @@ function showShotData(shot, plan = null, view = 'live') {
   const mulled = view === 'restore' && !!lastShot?.mulled;
   $('shotpanel').classList.toggle('replaying', view === 'replay');
   $('shotpanel').classList.toggle('mulled', mulled);
-  $('sp-label').textContent = view === 'replay' ? 'SAVED SHOT' : mulled ? 'MULLIGAN' : 'LAST SHOT';
-  const l = shot.launch, sim = shot.sim;
+  // v5:rival a helped shot (a handicap's swing help, lib/handicap.js): the numbers on the card are the
+  // launch monitor's own, as measured, and the label says that help was applied and how much
+  $('sp-label').textContent = (view === 'replay' ? 'SAVED SHOT' : mulled ? 'MULLIGAN' : 'LAST SHOT') + (shot.help && shot.help.tag ? ` · ${shot.help.tag}` : '');
+  $('shotpanel').classList.toggle('helped', !!(shot.help && shot.help.tag));
+  const l = (shot.help && shot.help.real) || shot.launch, sim = shot.sim;
   // the club the server put the shot down to (the monitor's, else the one in hand, as the
   // bag records it); a guess from ball speed only when neither is known. The guess alone
   // read the game's own typical driver (152 mph) as a 3 wood, and moved the club dock to it.
@@ -1042,21 +1175,21 @@ function showShotData(shot, plan = null, view = 'live') {
   const club = shot.club ? prettyClub(shot.club) : (keyed || clubFromShot(l.speedMph, sim.isPutt));
   if (view === 'live' && (shot.club || keyed)) lineup.markClubLabel(club);   // never move the dock to a guess
   $('sp-club').textContent = clubByLabel(club)?.name || club;
-  setVal('sd-speed', l.speedMph.toFixed(1), 'mph');
+  setVal('sd-speed', U.mph(l.speedMph, 1).toFixed(1), U.mphWord());   // v5:units
   setVal('sd-launch', `${l.vla.toFixed(1)}° ${l.hla > 0 ? 'R' : l.hla < 0 ? 'L' : ''}${Math.abs(l.hla).toFixed(1)}°`, '');
   setVal('sd-spin', Math.round(l.totalSpin), 'rpm');
   setVal('sd-axis', `${l.spinAxis > 0 ? 'R' : l.spinAxis < 0 ? 'L' : ''}${Math.abs(l.spinAxis).toFixed(1)}°`, '');
-  setVal('sd-carry', sim.isPutt ? '—' : sim.carryYd.toFixed(0), sim.isPutt ? '' : 'yd');
-  setVal('sd-total', sim.isPutt ? (sim.totalYd * 3).toFixed(0) : sim.totalYd.toFixed(0), sim.isPutt ? 'ft' : 'yd');
-  setVal('sd-offline', `${sim.offlineYd > 0 ? 'R' : sim.offlineYd < 0 ? 'L' : ''}${Math.abs(sim.offlineYd).toFixed(0)}`, 'yd');
-  setVal('sd-apex', sim.isPutt ? '—' : sim.apexFt.toFixed(0), sim.isPutt ? '' : 'ft');
+  setVal('sd-carry', sim.isPutt ? '—' : U.yd(sim.carryYd).toFixed(0), sim.isPutt ? '' : U.ydWord());
+  setVal('sd-total', sim.isPutt ? U.ft(sim.totalYd * 3).toFixed(U.isMetric() ? 1 : 0) : U.yd(sim.totalYd).toFixed(0), sim.isPutt ? U.ftWord() : U.ydWord());
+  setVal('sd-offline', `${sim.offlineYd > 0 ? 'R' : sim.offlineYd < 0 ? 'L' : ''}${Math.abs(U.yd(sim.offlineYd)).toFixed(0)}`, U.ydWord());
+  setVal('sd-apex', sim.isPutt ? '—' : U.ft(sim.apexFt, 0).toFixed(0), sim.isPutt ? '' : U.ftWord());
   // against the plan: how far past / short of the predicted carry, and which side
   const vs = $('sd-vs');
   if (plan && !plan.isPutt && !sim.isPutt && Number.isFinite(plan.carryYd)) {
     const dc = Math.round(sim.carryYd - plan.carryYd);
     const off = Math.round(sim.offlineYd - plan.offlineYd);
-    vs.innerHTML = `vs plan: <b class="${dc >= 0 ? 'up' : 'down'}">${dc >= 0 ? '+' : '−'}${Math.abs(dc)} yd</b> carry`
-      + (Math.abs(off) >= 1 ? `, <b>${Math.abs(off)} yd ${off > 0 ? 'right' : 'left'}</b> of the line` : ', on line');
+    vs.innerHTML = `vs plan: <b class="${dc >= 0 ? 'up' : 'down'}">${dc >= 0 ? '+' : '−'}${U.yards(Math.abs(dc))}</b> carry`
+      + (Math.abs(off) >= 1 ? `, <b>${U.yards(Math.abs(off))} ${off > 0 ? 'right' : 'left'}</b> of the line` : ', on line');
   } else vs.innerHTML = '';
   stackShotPanel();
   showClubCard(shot);
@@ -1074,17 +1207,17 @@ function stackShotPanel() {
 
 function shotToast(shot) {
   if (shot.practice) { practiceToast(shot); return; }
-  let main, sub = shot.note || '';
+  let main, sub = U.text(shot.note || '');   // v5:units (the note is the server's sentence)
   if (shot.holed) {
     const par = state?.par ?? 4;
     const diff = shot.strokes - par;
     const names = { '-3': 'ALBATROSS!', '-2': 'EAGLE!', '-1': 'BIRDIE!', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' };
     main = `⛳ ${names[diff] ?? (diff > 0 ? `+${diff}` : 'Holed!')} — ${shot.strokes} strokes`;
   } else if (shot.sim.isPutt) {
-    main = `${(shot.sim.totalYd * 3).toFixed(0)} ft putt`;
+    main = `${U.ft(shot.sim.totalYd * 3).toFixed(U.isMetric() ? 1 : 0)} ${U.ftWord()} putt`;
   } else {
-    main = `Carry ${shot.sim.carryYd.toFixed(0)} · Total ${shot.sim.totalYd.toFixed(0)} yd`;
-    if (!sub) sub = `${shot.sim.offlineYd > 0 ? 'R' : 'L'}${Math.abs(shot.sim.offlineYd).toFixed(0)} yd ${shot.lie === 'ob' ? '' : '· lie: ' + shot.lie}`;
+    main = `Carry ${U.yd(shot.sim.carryYd).toFixed(0)} · Total ${U.yd(shot.sim.totalYd).toFixed(0)} ${U.ydWord()}`;
+    if (!sub) sub = `${shot.sim.offlineYd > 0 ? 'R' : 'L'}${Math.abs(U.yd(shot.sim.offlineYd)).toFixed(0)} ${U.ydWord()} ${shot.lie === 'ob' ? '' : '· lie: ' + shot.lie}`;
   }
   showToast(main, sub);
 }
@@ -1102,11 +1235,11 @@ function showToast(main, sub = '', ms = 4200) {
 
 // A hole with a researched name or note introduces itself as it starts.
 function showHoleIntro(s) {
-  const note = s.holeNote || s.greenNote;
+  const note = U.text(s.holeNote || s.greenNote);   // v5:units (a stage's note: "140 yards", "about 118 mph")
   if (!s.holeName && !note) return;
   const title = simClash ? String(s.holeName || s.courseName || '').split(',')[0]   // v2:shell a stage has a name, not a hole number
     : `Hole ${s.holeRef ?? s.hole}${s.holeName ? ` · ${s.holeName}` : ''}`;
-  const facts = [`Par ${s.par}`, `${s.scorecardYd ?? s.lengthYd} yd${s.playTee ? ` (${s.playTee})` : ''}`,
+  const facts = [`Par ${s.par}`, `${U.yd(s.scorecardYd ?? s.lengthYd)} ${U.ydWord()}${s.playTee ? ` (${s.playTee})` : ''}`,   // v5:units
     s.handicap != null ? `HCP ${s.handicap}` : null].filter(Boolean).join(' · ');
   // v2:qa a match stage introduces itself on its own screen: no toast then. Decided a moment
   // later, because on a page load the 'match' event follows the first 'state' event.
@@ -1261,33 +1394,34 @@ const postPractice = (body) => fetch('/api/practice', {
 
 function practiceToast(shot) {
   const p = shot.practice;
-  let main = !p.shot.holed ? p.shot.note : p.mode === 'closest' ? '⛳ HOLE IN ONE!' : `⛳ ${p.shot.note}!`;
+  const note = U.text(p.shot.note);   // v5:units
+  let main = !p.shot.holed ? note : p.mode === 'closest' ? '⛳ HOLE IN ONE!' : `⛳ ${note}!`;
   // a putt's carry says nothing: the putts made so far instead
   let sub = p.mode === 'putting' ? `${p.score.label} ${p.score.value}`
-    : `Carry ${shot.sim.carryYd.toFixed(0)} · Total ${shot.sim.totalYd.toFixed(0)} yd`;
-  if (p.over && p.score) { sub = main; main = `${p.score.label}: ${p.score.value}`; }
+    : `Carry ${U.yd(shot.sim.carryYd).toFixed(0)} · Total ${U.yd(shot.sim.totalYd).toFixed(0)} ${U.ydWord()}`;
+  if (p.over && p.score) { sub = main; main = `${p.score.label}: ${U.text(p.score.value)}`; }
   showToast(main, sub);
 }
 
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const yd0 = (v) => (Number.isFinite(v) ? Math.round(v) : '–');
-const lr = (v) => (Number.isFinite(v) ? `${v > 0 ? 'R' : v < 0 ? 'L' : ''}${Math.abs(Math.round(v))}` : '–');
+const yd0 = (v) => (Number.isFinite(v) ? Math.round(U.yd(v)) : '–');   // v5:units
+const lr = (v) => (Number.isFinite(v) ? `${v > 0 ? 'R' : v < 0 ? 'L' : ''}${Math.abs(Math.round(U.yd(v)))}` : '–');
 // feet as lib/practice.js words them: '5 in', '2.3 ft', '12 ft'; a chip's to the tenth
 // it is scored on, under 20 ft ('10.4 ft')
-const ft1 = (v) => (!Number.isFinite(v) ? '–' : v < 1 ? `${Math.max(1, Math.round(v * 12))} in` : `${v < 10 ? Math.round(v * 10) / 10 : Math.round(v)} ft`);
-const chipFt = (v) => (v >= 1 && v < 20 ? `${v} ft` : ft1(v));
+const ft1 = (v) => (!Number.isFinite(v) ? '–' : U.near(v));   // v5:units
+const chipFt = (v) => (v >= 1 && v < 20 ? (U.isMetric() ? U.near(v, { fine: true }) : `${v} ft`) : ft1(v));
 
 // Shot columns per game: [heading, cell(shot)].
 const PB_COLUMNS = {
   range: [['#', (s) => s.n], ['CLUB', (s) => esc(s.club ? prettyClub(s.club) : '–')], ['CARRY', (s) => yd0(s.carryYd)], ['TOTAL', (s) => yd0(s.totalYd)], ['OFF', (s) => lr(s.offlineYd)]],
   closest: [['#', (s) => s.n], ['CLUB', (s) => esc(s.club ? prettyClub(s.club) : '–')], ['CARRY', (s) => yd0(s.carryYd)],
-    ['TO PIN', (s) => (s.holed ? 'ACE' : s.counted === false ? (s.lie === 'water' ? 'water' : 'OB') : `${Math.round(s.toTargetYd * 3)} ft`)]],
+    ['TO PIN', (s) => (s.holed ? 'ACE' : s.counted === false ? (s.lie === 'water' ? 'water' : 'OB') : U.feet(s.toTargetYd * 3))]],
   longdrive: [['#', (s) => s.n], ['DIST', (s) => yd0(s.distanceYd)], ['CARRY', (s) => yd0(s.carryYd)], ['OFF', (s) => lr(s.offlineYd)], ['', (s) => (s.counted ? '✓' : '✗')]],
-  targets: [['#', (s) => s.n], ['FLAG', (s) => `${s.targetYd}y`], ['TO FLAG', (s) => `${yd0(s.toTargetYd)}y`], ['PTS', (s) => s.points ?? 0]],
+  targets: [['#', (s) => s.n], ['FLAG', (s) => `${U.yd(s.targetYd)}${U.yShort()}`], ['TO FLAG', (s) => `${yd0(s.toTargetYd)}${U.yShort()}`], ['PTS', (s) => s.points ?? 0]],
   putting: [['#', (s) => s.n], ['PUTT', (s) => ft1(s.puttFt)], ['LEFT', (s) => (s.holed ? 'holed' : ft1(s.leftFt))]],
-  chipping: [['#', (s) => s.n], ['CLUB', (s) => esc(s.club ? prettyClub(s.club) : '–')], ['FROM', (s) => `${yd0(s.chipYd)}y`],
+  chipping: [['#', (s) => s.n], ['CLUB', (s) => esc(s.club ? prettyClub(s.club) : '–')], ['FROM', (s) => `${yd0(s.chipYd)}${U.yShort()}`],
     ['TO CUP', (s) => (s.holed ? 'holed' : s.counted === false ? (s.lie === 'water' ? 'water' : 'OB') : chipFt(s.leftFt))], ['PTS', (s) => s.points ?? 0]],
-  ladder: [['#', (s) => s.n], ['FLAG', (s) => `${s.targetYd}y`], ['TO FLAG', (s) => `${s.toTargetYd < 10 ? s.toTargetYd : yd0(s.toTargetYd)}y`],
+  ladder: [['#', (s) => s.n], ['FLAG', (s) => `${U.yd(s.targetYd)}${U.yShort()}`], ['TO FLAG', (s) => `${s.toTargetYd < 10 ? U.yd(s.toTargetYd, 1) : yd0(s.toTargetYd)}${U.yShort()}`],
     ['', (s) => (s.climbed ? '✓' : '✗')]],
 };
 
@@ -1295,10 +1429,10 @@ const PB_COLUMNS = {
 // rung): the second half of the board's subtitle.
 const PB_PROGRESS = {
   putting: (pr, s) => (pr.over ? `game over, ${ft1(pr.score.feetLeft)} left in all`
-    : `putt ${pr.ballsHit + 1} of ${pr.ballsTotal} · ${Math.round(s.distToPinYd * 3)} ft`),
-  chipping: (pr, s) => (pr.over ? 'game over' : `chip ${pr.ballsHit + 1} of ${pr.ballsTotal} · ${Math.round(s.distToPinYd)} yd`),
+    : `putt ${pr.ballsHit + 1} of ${pr.ballsTotal} · ${U.feet(s.distToPinYd * 3)}`),
+  chipping: (pr, s) => (pr.over ? 'game over' : `chip ${pr.ballsHit + 1} of ${pr.ballsTotal} · ${U.yards(s.distToPinYd)}`),
   ladder: (pr) => (pr.score.cleared === pr.flags.length ? `all ${pr.flags.length} rungs in ${pr.ballsHit} balls`
-    : pr.over ? 'game over' : `rung ${pr.score.cleared + 1} of ${pr.flags.length} · ${pr.target.yd} yd`),
+    : pr.over ? 'game over' : `rung ${pr.score.cleared + 1} of ${pr.flags.length} · ${U.yd(pr.target.yd)} ${U.ydWord()}`),
 };
 
 function renderPracticeBoard(s) {
@@ -1307,14 +1441,14 @@ function renderPracticeBoard(s) {
   document.querySelectorAll('#games-menu .game-card').forEach((c) => c.classList.toggle('active', !!pr && c.dataset.mode === pr.mode));
   if (!pr) return;
   $('pb-mode').textContent = pr.label.toUpperCase();
-  const where = pr.mode === 'closest' && pr.holeRef != null ? `Hole ${pr.holeRef}, ${pr.target.yd} yd`
+  const where = pr.mode === 'closest' && pr.holeRef != null ? `Hole ${pr.holeRef}, ${U.yd(pr.target.yd)} ${U.ydWord()}`
     : greenGame(pr) ? `Hole ${pr.holeRef} green`
       : pr.ground === 'range' ? "On the course's driving range" : "From hole 1's tee (no range mapped)";
   const left = PB_PROGRESS[pr.mode] ? PB_PROGRESS[pr.mode](pr, s)
     : pr.ballsTotal ? (pr.over ? 'game over' : `ball ${pr.ballsHit + 1} of ${pr.ballsTotal}`) : `${pr.ballsHit} balls`;
   $('pb-sub').textContent = `${where} · ${left}`;
   $('pb-score-label').textContent = pr.score ? pr.score.label.toUpperCase() : 'BALLS';
-  $('pb-score').textContent = pr.score ? pr.score.value : `${pr.ballsHit}`;
+  $('pb-score').textContent = pr.score ? U.text(pr.score.value) : `${pr.ballsHit}`;   // v5:units
 
   // flag picker (range, long drive) or par-3 picker (closest to the pin)
   const chips = $('pb-targets');
@@ -1325,10 +1459,10 @@ function renderPracticeBoard(s) {
     chips.appendChild(b);
   };
   if (pr.mode === 'range' || pr.mode === 'longdrive') {
-    for (const f of pr.flags) chip(`${f.yd}y`, f.yd === pr.target.yd, () => postPractice({ action: 'target', targetYd: f.yd }));
+    for (const f of pr.flags) chip(`${U.yd(f.yd)}${U.yShort()}`, f.yd === pr.target.yd, () => postPractice({ action: 'target', targetYd: f.yd }));
   } else if (pr.mode === 'closest' && pr.par3s && pr.par3s.length > 1) {
     for (const h of pr.par3s) {
-      chip(`#${h.ref} · ${h.lengthYd}y`, h.ref === pr.holeRef, () => postPractice({ mode: 'closest', hole: h.index }));
+      chip(`#${h.ref} · ${U.yd(h.lengthYd)}${U.yShort()}`, h.ref === pr.holeRef, () => postPractice({ mode: 'closest', hole: h.index }));
     }
   }
 
@@ -1588,11 +1722,11 @@ function savedRowHtml(s, here) {
   const club = savedClubName(s);
   const r = s.result, l = s.launch;
   const main = r.isPutt
-    ? `<b>${Math.round(r.totalYd * 3)}<small>ft</small></b> putt`
-    : `<b>${Math.round(r.carryYd)}<small>yd</small></b> carry · <b>${Math.round(r.totalYd)}<small>yd</small></b>`;
+    ? `<b>${U.feetN(r.totalYd * 3)}<small>${U.ftWord()}</small></b> putt`   // v5:units
+    : `<b>${Math.round(U.yd(r.carryYd))}<small>${U.ydWord()}</small></b> carry · <b>${Math.round(U.yd(r.totalYd))}<small>${U.ydWord()}</small></b>`;
   const when = new Date(s.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const where = [when, s.practice ? PRACTICE_NAMES[s.practice] || 'Practice' : `Hole ${s.holeRef ?? s.hole ?? '?'}`, courseShort(s.course)].join(' · ');
-  const launch = `${l.speedMph.toFixed(1)} mph · ${l.vla.toFixed(1)}° · ${Math.round(l.totalSpin)} rpm${r.isPutt ? '' : ` · apex ${Math.round(r.apexFt)} ft`}`;
+  const launch = `${U.mph(l.speedMph, 1).toFixed(1)} ${U.mphWord()} · ${l.vla.toFixed(1)}° · ${Math.round(l.totalSpin)} rpm${r.isPutt ? '' : ` · apex ${U.height(r.apexFt)}`}`;
   const tip = here ? 'Replay the flight' : `Load ${courseShort(s.course)} to replay it`;
   return `<div class="saved-row" data-id="${esc(s.id)}">`
     + `<div class="saved-main"><span class="saved-club">${esc(club)}</span>${main}</div>`
@@ -1666,7 +1800,7 @@ async function replaySaved(id) {
   clearTimeout(toast._h);
   toast.style.opacity = 0;
   const banner = $('replay-banner');
-  banner.innerHTML = `<span class="lbl">REPLAY</span>${esc([where, label, r.isPutt ? `${Math.round(r.totalYd * 3)} ft putt` : `${Math.round(r.carryYd)} yd carry`].filter(Boolean).join(' · '))}`;
+  banner.innerHTML = `<span class="lbl">REPLAY</span>${esc([where, label, r.isPutt ? `${U.feet(r.totalYd * 3)} putt` : `${U.yards(r.carryYd)} carry`].filter(Boolean).join(' · '))}`;
   banner.classList.remove('hidden');
   const rp = rec.replay || {};
   const end = pts[pts.length - 1];
@@ -1796,7 +1930,10 @@ window.addEventListener('keydown', (e) => {
     lineup.setAim(lineup.aim + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 2 : 0.5));
   } else if (k.toLowerCase() === 'a') {
     autoAim();
-  } else if (k === '0') lineup.setAim(0);
+  } else if ((k === 'ArrowUp' || k === 'ArrowDown') && !e.defaultPrevented) {   // v5:clarity the aim mark, farther or nearer (5 yd; shift: 25)
+    e.preventDefault();
+    lineup.nudgeMark((k === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1));
+  } else if (k === '0') lineup.aimAtPin();
   else if (k.toLowerCase() === 'm' && scene.camMode !== 'free') takeMulligan();
   else if (k.toLowerCase() === 's' && scene.camMode !== 'free') toggleArcadeSound();
   else if (k.toLowerCase() === 'u' && scene.camMode !== 'free' && !(matchUI.match && !matchUI.match.aborted)) toggleUnlimitedBalls();   // v2:qa not in a match: U is UNDO on its stray-ball prompt, and the bay's solo shelf is not the match's
@@ -1805,7 +1942,7 @@ window.addEventListener('keydown', (e) => {
 $('aim-slider').oninput = (e) => lineup.setAim(+e.target.value);
 $('aim-left').onclick = () => lineup.setAim(lineup.aim - 0.5);
 $('aim-right').onclick = () => lineup.setAim(lineup.aim + 0.5);
-$('aim-reset').onclick = () => lineup.setAim(0);
+$('aim-reset').onclick = () => lineup.aimAtPin();   // v5:clarity (the aim mark goes too)
 $('aim-auto').onclick = () => autoAim();
 // AUTO: the safe spot, with where it aims said out loud
 function autoAim() {
@@ -1819,10 +1956,12 @@ fetch('/api/clubs').then((r) => r.json()).then((p) => { clubPresets = p; });
 const PS = ['speed', 'vla', 'hla', 'spin', 'axis'];
 const psUnits = { speed: ' mph', vla: '°', hla: '°', spin: ' rpm', axis: '°' };
 for (const k of PS) {
-  $(`ps-${k}`).oninput = (e) => { $(`ps-${k}-v`).textContent = e.target.value + psUnits[k]; };
+  $(`ps-${k}`).oninput = (e) => { $(`ps-${k}-v`).textContent = k === 'speed' && U.isMetric() ? U.speed(+e.target.value) : e.target.value + psUnits[k]; };   // v5:units
 }
+const psSpeedText = (v) => (U.isMetric() ? U.speed(+v) : `${v} mph`);   // v5:units
+U.onUnits(() => { $('ps-speed-v').textContent = psSpeedText($('ps-speed').value); });   // v6:units the slider's label follows a change of units
 function setPractice(speed, vla, spin) {
-  $('ps-speed').value = speed; $('ps-speed-v').textContent = `${speed} mph`;
+  $('ps-speed').value = speed; $('ps-speed-v').textContent = psSpeedText(speed);
   $('ps-vla').value = vla; $('ps-vla-v').textContent = `${vla}°`;
   $('ps-spin').value = spin; $('ps-spin-v').textContent = `${spin} rpm`;
 }

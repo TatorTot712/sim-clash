@@ -7,7 +7,8 @@ VERSUS. This file is how they are built; the player's guide is `docs/arcade-v2.m
 | Mode | Players | Where the rules live | The screens |
 | --- | --- | --- | --- |
 | **PARTY** (skins, stroke race, elimination) | 2 to 4 | `lib/match.js` (the match engine, generalised) | `public/arcade/party.js`, `party.css` |
-| **Handicaps** (HELP 1 to 3) | versus and party | `lib/match.js` | both lobbies |
+| **Handicaps** (HELP 1 to 3) | versus, party and rivals | `lib/match.js`, `lib/handicap.js` (the swing help) | both lobbies, the RIVALS screen |
+| **RIVALS** (twelve computer-controlled characters) | 1 | `docs/rival.md`: `lib/rivals.js`, `lib/rival-*.js` (a match of the match engine with a rival in a seat) | `public/arcade/rival.js`, `rival-core.js`, `rival.css` |
 | **BULLSEYE** | 1 to 4 | `lib/bullseye.js`, `lib/bullseye-mode.js` | `public/arcade/bullseye.js`, `bullseye.css` |
 | **TRICK SHOT DUEL** | 2 | `lib/duel.js`, `lib/duel-mode.js` | `public/arcade/duel.js`, `duel.css` |
 | **Instant replay, HIGHLIGHTS** | any | `lib/highlights.js`, `lib/highlights-mode.js` | `public/arcade/replay.js`, `replay-core.js`, `highlights.js`, `replay.css` |
@@ -254,12 +255,49 @@ winner-screen hook the replays hang on.
 So a beginner can play a good golfer. Optional, per player, in both lobbies; three levers,
 each visible on screen, offered bundled as levels that each add to the last:
 
-| Level | Putting | Power-ups | Tee |
-| --- | --- | --- | --- |
-| OFF | the game's | the game's | the back tee |
-| HELP 1 | EASY, for that player only | +1 charge | the back tee |
-| HELP 2 | EASY | +1 | a FORWARD TEE, 20 % of the hole closer |
-| HELP 3 | EASY | +2 | a forward tee, 35 % closer |
+| Level | Putting | Power-ups | Tee | Swing (v5:rival) |
+| --- | --- | --- | --- | --- |
+| OFF | the game's | the game's | the back tee | the ball as hit |
+| HELP 1 | EASY, for that player only | +1 charge | the back tee | up to +20 % ball speed, 30 % straighter, a launch floor of 8° |
+| HELP 2 | EASY | +1 | a FORWARD TEE, 20 % of the hole closer | up to +35 %, 50 % straighter, 10° |
+| HELP 3 | EASY | +2 | a forward tee, 35 % closer | up to +50 %, 70 % straighter, 12° |
+
+**Swing help** (`lib/handicap.js`, the `swing` lever; a judgement, not data: nobody has
+played with these numbers yet). It changes that player's own ball as it leaves, in
+`Game.handleShot`, before any power-up ball's own changes:
+
+- **A boost that fades with speed, not a flat multiplier.** The whole boost up to 60 mph of
+  ball speed, falling in a straight line to nothing at 160 mph. A beginner's weak hit gets
+  the most; the one swing they really catch is not thrown 300 yards; and the played speed
+  always rises with the real speed (its slope is never below 0.2), so a harder swing never
+  goes shorter than a softer one.
+- **A floor under the launch angle.** For somebody topping the ball the angle matters more
+  than the speed: a top leaves fast and low, and more speed only runs it into the ground
+  sooner. A ball launched under the floor is raised to it and given at least 2,500 rpm of
+  backspin so it flies.
+- **A straightener.** Launch direction and spin axis are scaled toward the aim line by the
+  level's share, on top of the bay's own dispersion assist.
+- **Full swings only.** The boost and the floor fade in between 60 and 120 yd from the pin:
+  a chip is the chip that was hit (it is still straightened). A putt gets nothing here (the
+  putting lever is the help on the green). A ball under 20 mph is a tap or a stray ball,
+  not a swing: nothing.
+- **The shot card stays honest.** The result carries `help: { level, boostPct, liftDeg,
+  straightPct, tag, real }`: `real` is the launch monitor's own launch, which is what the
+  LAST SHOT card shows, and `tag` (HELP +35% · LIFTED, HELP · STRAIGHTER) is added to the
+  card's label. The launch that was played is `result.launch`, as for any ball.
+- **What a helped shot does not count for.** A drive that was boosted or lifted is not the
+  LONGEST DRIVE of a match (`recordStats`), makes no progress on the carry challenges and is
+  never an ABSOLUTE BOMB (`gradeShot`: `facts.boosted`). Everything else counts as played:
+  the stroke, the arcade grade, its points and coins (a handicap is there so the scores
+  can be compared; every arcade shot is already straightened by the bay's own assist). The
+  bag (the player's own club distances) records the launch monitor's numbers, as always.
+- **Remembered with the player.** The level a player last played with is kept on the server
+  (`<dataDir>/rivals.json`, `GET /api/match` answers `help: { playerId: level }`,
+  `POST /api/rival/help { playerId, level }` changes it), so both lobbies and the RIVALS
+  screen start from it on any page.
+- **Only in a match.** Swing help rides on the shots of a match (versus, party, rivals):
+  that is where a player has a level. Solo play against par, Bullseye and the duel play
+  the ball as hit (the bay's global assists still apply there).
 
 Why this order: on a simulator the putting assist is the biggest equaliser for somebody new
 (an average putter holes about 7 in 10 from 30 ft on EASY against 4 in 10 on ASSISTED:
@@ -835,8 +873,8 @@ one, and prefers a spot where none fills the picture.
 heading held from touchdown as the ball cam holds it (a ball knocked back by a tree does not
 turn it round); `topdown` keeps one heading for the whole shot; `greenside` stands still.
 
-**Time.** A replay plays the path as live play re-times it (`feel.js warpShot`) with one
-difference: no hit-stop at impact. Slow motion only by the pin (`replaySim`).
+**Time.** A replay plays the path exactly as live play re-times it (`feel.js warpShot`):
+slow motion only by the pin, nothing at impact (`replaySim`).
 
 **Sound.** One guarded cue at each cut (`replay-in`, `replay-out`: a tape whip, forwards and
 backwards), and the announcer says what it is (`m-replay`, `m-shot-of-the-match`). No shot

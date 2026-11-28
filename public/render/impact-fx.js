@@ -16,8 +16,13 @@ import * as THREE from 'three';
 // Pure: no three, no DOM (test/impact-fx.test.mjs).
 
 const GROUND_KINDS = Object.freeze({ bunker: 'sand', green: null });   // every other surface: turf
+// hard: a strike on a hard face (lib/physics.js: { type: 'bounce', hard: true, surface, t, z,
+// speedMps, wall }) chips it: grit and a puff of dust off rock, stone or a path, splinters off
+// wood, sparks off metal. One burst a strike, never a loop.
+const HARD_KINDS = Object.freeze({ rock: 'chips', stone: 'chips', path: 'chips', wood: 'splinters', metal: 'sparks' });
 export const IMPACT_MIN_TURF_MPS = 6;   // slower than this down into grass throws nothing up
 export const IMPACT_MIN_SAND_MPS = 1;
+export const IMPACT_MIN_HARD_MPS = 3;   // a hard face answers a lighter knock: speed into the face
 
 function nearestSampleFrom(points, i0, x, y) {
   let best = -1, bestD = Infinity;
@@ -60,6 +65,23 @@ export function impactSchedule(points, events, flightTime, { isPutt = false } = 
       out.push({
         t: ev.t, x: ev.x, y: ev.y, z: Number.isFinite(ev.z) ? ev.z : points[i].z, kind: 'leaves',
         power: Math.min(1, Math.max(0.3, speed / 40)), dirX: v.vx / h, dirY: v.vy / h,
+      });
+      continue;
+    }
+    if (ev.type === 'bounce' && ev.hard && Number.isFinite(ev.t)) {
+      // hard: timed and placed by the server (a wall is hit up its face, not at the ground)
+      const kind = HARD_KINDS[ev.surface] || 'chips';
+      const speed = Number.isFinite(ev.speedMps) ? ev.speedMps : 0;
+      let i = from;
+      while (i < points.length - 1 && points[i].t < ev.t) i++;
+      from = Math.max(from, i);
+      grounded = true;
+      if (speed < IMPACT_MIN_HARD_MPS) continue;
+      const v = arrivalVelocity(points, i);
+      const h = Math.hypot(v.vx, v.vy) || 1;
+      out.push({
+        t: ev.t, x: ev.x, y: ev.y, ...(Number.isFinite(ev.z) ? { z: ev.z } : {}), kind,
+        power: Math.min(1, Math.max(0.3, speed / 18)), dirX: ev.wall ? -v.vx / h : v.vx / h, dirY: ev.wall ? -v.vy / h : v.vy / h, hard: true,
       });
       continue;
     }
@@ -124,6 +146,19 @@ const RECIPES = Object.freeze({
   leaves: [
     // leaves knocked loose: they scatter, then flutter down
     { n: 16, up: [-0.5, 1.6], out: [0.5, 3.2], fwd: 0.55, size: [0.07, 0.13], life: [1.3, 2.4], grav: 0.22, drag: 1.6, grow: 0, alpha: 0.95, col: [[0.10, 0.20, 0.05], [0.24, 0.30, 0.08]] },
+  ],
+  // hard: a strike on rock, stone or a path: fast grey grit, and a pale puff of dust
+  chips: [
+    { n: 22, up: [1.2, 4.2], out: [1.5, 4.5], fwd: 0.5, size: [0.025, 0.06], life: [0.35, 0.7], grav: 1, drag: 0.6, grow: 0, alpha: 0.95, col: [[0.36, 0.34, 0.31], [0.62, 0.59, 0.54]] },
+    { n: 6, up: [0.4, 1.4], out: [0.4, 1.4], fwd: 0.3, size: [0.3, 0.6], life: [0.45, 0.85], grav: 0.05, drag: 2.6, grow: 1.6, alpha: 0.14, col: [[0.66, 0.63, 0.57], [0.80, 0.77, 0.71]] },
+  ],
+  // off wood: a few pale splinters
+  splinters: [
+    { n: 12, up: [1.0, 3.4], out: [1.0, 3.4], fwd: 0.45, size: [0.03, 0.07], life: [0.4, 0.8], grav: 1, drag: 0.7, grow: 0, alpha: 0.95, col: [[0.45, 0.32, 0.18], [0.72, 0.58, 0.38]] },
+  ],
+  // off metal: bright sparks, gone in a blink
+  sparks: [
+    { n: 18, up: [1.5, 4.8], out: [2.0, 5.5], fwd: 0.4, size: [0.02, 0.045], life: [0.18, 0.4], grav: 0.6, drag: 1.0, grow: 0, alpha: 1, col: [[1.6, 1.1, 0.45], [2.2, 1.8, 1.0]] },
   ],
 });
 

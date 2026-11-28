@@ -8,8 +8,13 @@
 //   RISKY   straight at the flag: 266 yd of carry over the ice to the shelf below the green
 //           (a 150 mph drive makes it and is chipping for eagle; a 135 mph one is on the ice).
 //   ROCKET  over the lake, the green and the icefall into the cirque, 40 m above the green:
-//           only a boosted ball gets up there. Its headwall throws a long one back onto the
-//           floor, and from the floor it is a flick straight down at the flag.
+//           only a boosted ball gets up there. The cirque's floor runs 90 m back to the
+//           headwall, and the headwall is SHEER: a long one flies into it, comes off it
+//           downward and lands on the floor (rock is hard: a headwall that leaned threw the
+//           ball straight back over the green). The very longest comes down on the snowfield
+//           on top of it. From either it is a flick straight down at the flag. The icefall
+//           is sheer too: a Rocket that comes up short of the lip drops into the hollow
+//           behind the green.
 // The lake and the frozen river in the west gully are `water` polygons: a ball on the ice
 // is a penalty, dropped where it crossed.
 // Local metres, x east, y north; the tee is the origin. Heights are metres above the ice.
@@ -21,7 +26,12 @@ const TURN = [-30, 225];
 const PIN = [50, 300];
 const LINE = [TEE, TURN, [-6, 292], PIN];                // down the ridge and round the top of the lake
 const TEE_H = 44;
-const CIRQUE_H = 40;
+const CIRQUE_H = 40, NEVE_H = 98;
+// The two rock faces on the Rocket's line, each WALL_M of ground from foot to top (two cells of
+// the grid: as sheer as a height field gets). The icefall's top is the cirque's lip (LIP_Y);
+// HEAD_Y is the foot of the headwall behind the cirque (90 m of floor in front of it: a ball off
+// the top of the headwall lands 45 m out).
+const HEAD_Y = 436, WALL_M = 4;
 const ss = L.smoothstep;
 
 // A polygon's signed distance (positive inside), not worked out at all beyond `reach`
@@ -41,7 +51,8 @@ const lake = L.smoothPolygon([[25, 150], [20, 190], [23, 224], [38, 242], [74, 2
 const shelf = L.blob(50, 268, 38, 18, { wobble: 0.04, seed: 6 });   // the far shore: where the hero drive lands
 const green = L.blob(PIN[0], PIN[1], 18, 16, { wobble: 0.05, seed: 4 });       // 36 x 32 m
 const greenApron = L.offsetPolygon(green, 5);
-const glacier = L.blob(62, 379, 38, 21, { wobble: 0.04, seed: 21 });           // the cirque floor: blue ice, the rocket's landing pad
+const glacier = L.blob(62, 386, 40, 28, { wobble: 0.04, seed: 21 });           // the cirque floor: blue ice, the rocket's landing pad
+const neve = L.blob(70, HEAD_Y + 44, 50, 40, { wobble: 0.04, seed: 23 });        // the snowfield on top of the headwall: where the very longest rocket comes down
 const crevasse = L.capsule([[32, 350], [62, 351.5], [92, 350]], 5);            // sand along the cirque's lip: the last brake
 const river = L.capsule([[-106, 30], [-112, 110], [-124, 200], [-120, 290], [-106, 346]], [20, 22, 24, 22, 18], { stepM: 6 });   // frozen, in the west gully
 const street = L.capsule([[-148, 177], [-176, 181], [-204, 177]], 8);          // the village street, groomed
@@ -68,6 +79,7 @@ const sdBasin = near(basin, 150), sdLake = near(lake, 8), sdRiver = near(river, 
 const sdShelf = near(shelf, 20), sdLink = near(link, 12), sdGreen = near(greenApron, 26), sdGlacier = near(glacier, 10);
 const sdStation = near(stationPad, 30), sdVillage = near(villagePad, 40), sdCastle = near(castlePad, 30), sdStand = near(standPad, 18);
 const sdBunkers = bunkers.map((b) => near(b, 12));
+const sdNeve = near(neve, 30);
 
 // the ridge's crest: its x at each y (it runs on north past the fairway's end)
 const CREST = [[-2, -500], [-2, 60], [-9, 100], [-18, 140], [-30, 190], [-36, 240], [-32, 292], [-30, 900]];
@@ -103,7 +115,7 @@ const greenPlane = L.plane(9, PIN, 0.004, 0.010);                              /
 // climbing gently to the headwall, so a ball the headwall throws back runs down to the lip
 const LIP_Y = 346;
 const cirque = (y) => (y < 366 ? CIRQUE_H + 2 * ss(366, LIP_Y, y) : CIRQUE_H + 0.08 * (y - 366));
-const behind = (y) => (y < LIP_Y ? 10.5 + (CIRQUE_H + 2 - 10.5) * ss(328, LIP_Y - 1, y) : cirque(y));
+const behind = (y) => (y < LIP_Y ? 10.5 + (CIRQUE_H + 2 - 10.5) * L.clamp((y - (LIP_Y - 1 - WALL_M)) / WALL_M, 0, 1) : cirque(y));
 
 function height(x, y) {
   // the basin floor: the ridge between the lake's hollow and the west gully
@@ -134,8 +146,11 @@ function height(x, y) {
   if (station) h = L.lerp(h, TEE_H + 5 * L.bump(x, y, -36, -44, 28), station);
 
   // the icefall and the glacier cirque, straight on beyond the green
-  const lane = (1 - ss(50, 84, Math.abs(x - 62 - 8 * edgeNoise(y, x)))) * ss(318, 328, y) * (1 - ss(402, 438, y + 5 * edgeNoise(x, y + 400)));
+  const lane = (1 - ss(50, 84, Math.abs(x - 62 - 8 * edgeNoise(y, x)))) * ss(318, 328, y) * (1 - L.clamp((y + 2 * edgeNoise(x, y + 400) - HEAD_Y) / WALL_M, 0, 1));
   if (lane) h = L.lerp(h, behind(y) + (y > 350 ? 0.4 * moguls(x, y) * (1 - ss(-8, -2, sdGlacier(x, y))) : 0), lane);
+  // the snowfield on top of the headwall: level ground up there for the longest Rocket of all
+  const top = ss(-22, -2, sdNeve(x, y)) * L.clamp((y - HEAD_Y) / WALL_M, 0, 1);
+  if (top) h = L.lerp(h, NEVE_H + 0.03 * (y - HEAD_Y), top);
   const crag = ss(-24, 0, sdCastle(x, y));
   if (crag) h = L.lerp(h, 80, crag);
 
@@ -153,8 +168,8 @@ function height(x, y) {
 
 // ---- pines (obstacles): on the benches and the lower slopes, below the tree line, clear of
 // every line of play
-const ROCKET_LINE = [TEE, [69, 410]];
-const mown = [fairway, link, shelf, green, glacier, street, ...bunkers];
+const ROCKET_LINE = [TEE, [79, 470]];                    // on over the flag, the cirque and the headwall
+const mown = [fairway, link, shelf, green, glacier, neve, street, ...bunkers];
 const glades = L.fbm({ seed: 601, scaleM: 55, octaves: 2 });
 const trees = L.scatterTrees(L.rect(-282, -112, 292, 528), {
   spacing: 16, seed: 61, clearM: 0,
@@ -232,11 +247,13 @@ const props = [
   P('fireworks', 20, 332, 26), P('fireworks', 92, 330, 26),
 
   // --- the icefall: frozen waterfalls either side of the line, spires along the lip
-  face('waterfall', 22, 337, 30, 22, 300), face('waterfall', 102, 337, 30, 102, 300),
+  // (out to the sides: a Rocket short of the lip comes to rest in the hollow at x 30 to 34 and 86 to 88)
+  face('waterfall', 12, LIP_Y - 6, 30, 12, 300), face('waterfall', 110, LIP_Y - 6, 30, 110, 300),
   P('ice-spire', 8, 346, 12, 20), P('ice-spire', 118, 346, 13, 200),
 
   // --- the cirque: a ring of ice round the pad, banners on its lip, crags on the headwall
-  ...round(glacier, 9, 7, 0.2).filter(([x, y]) => offLine(x, y, 14) && !onMown(x, y)).map(([x, y], i) => P(i % 3 ? 'ice-spire' : 'crystal', x, y, i % 3 ? 7 + (i * 3) % 6 : 4, i * 40)),
+  ...round(glacier, 9, 7, 0.2).filter(([x, y]) => offLine(x, y, 14) && !onMown(x, y) && L.distToPolyline(x, y, ROCKET_LINE) > 24)   // (solid ice: none where a Rocket comes down)
+    .map(([x, y], i) => P(i % 3 ? 'ice-spire' : 'crystal', x, y, i % 3 ? 7 + (i * 3) % 6 : 4, i * 40)),
   P('flag-banner', 20, 354, 8), P('flag-banner', 106, 354, 8), face('snowman', 108, 386, 5, 62, 376), face('crowd', 16, 378, 2.8, 62, 376),
   P('ice-spire', 6, 462, 24, 10), P('ice-spire', 120, 466, 28, 120), P('ice-spire', 62, 500, 22, 240), P('ice-spire', -36, 440, 18, 60),
   face('castle', 182, 424, 36, 60, 300), P('flag-banner', 162, 410, 9, 200), P('flag-banner', 204, 412, 9, 160),
@@ -285,7 +302,7 @@ module.exports = {
     routes: [
       { id: 'safe', name: 'The Ridge', note: 'Down the ski slope, left of the lake: a wide fairway, nothing to carry, a wedge in.' },
       { id: 'risky', name: 'Over the Ice', note: 'Straight at the flag: 266 yards of carry to the shelf under the green. Short is on the ice.' },
-      { id: 'rocket', name: 'The Glacier Cirque', note: 'A Rocket clears the lake, the green and the icefall. From the cirque it is a flick straight down.' },
+      { id: 'rocket', name: 'The Glacier Cirque', note: 'A Rocket clears the lake, the green and the icefall. Too long and the headwall drops it back onto the ice. From the cirque it is a flick straight down.' },
     ],
   },
   surfaces: [
@@ -294,6 +311,7 @@ module.exports = {
     { kind: 'fairway', poly: link },
     { kind: 'fairway', poly: shelf },
     { kind: 'fairway', poly: glacier },
+    { kind: 'fairway', poly: neve },
     { kind: 'fairway', poly: street },
     { kind: 'green', poly: green },
     ...bunkers.map((poly) => ({ kind: 'bunker', poly })),
@@ -304,14 +322,14 @@ module.exports = {
   // rock showing through the snow: the cliff under the ridge, the icefall, the headwall
   woods: [
     L.capsule([[8, 150], [14, 200], [10, 244]], 10),
-    L.capsule([[4, 336], [60, 337], [120, 336]], 14),
-    L.capsule([[-4, 420], [62, 426], [128, 418]], 26),
+    L.capsule([[4, 342], [60, 343], [120, 342]], 10),
+    L.capsule([[-4, HEAD_Y], [62, HEAD_Y + 2], [128, HEAD_Y]], 12),
     L.blob(-34, 46, 30, 22, { wobble: 0.2, seed: 41 }),
   ],
   props,
   gadgets,
   // far up in the mountains on every side: a wild one finds a snow slope, not a penalty
-  obLine: L.rect(-286, -124, 304, 540),
+  obLine: L.rect(-286, -124, 304, 580),
   height,
   sea: false,
   probes: [
@@ -329,7 +347,10 @@ module.exports = {
     { at: [77, 304], kind: 'bunker', what: 'the right greenside bunker' },
     { at: [36, 322], kind: 'bunker', what: 'the back left bunker' },
     { at: [58, 322], kind: 'rough', what: 'the hollow under the icefall' },
-    { at: [58, 337], kind: 'rough', what: 'the icefall' },
+    { at: [58, LIP_Y - 3], kind: 'rock', what: 'the icefall (drawn as rock, plays as rock)' },
+    { at: [62, HEAD_Y - 16], kind: 'rough', what: 'the back of the cirque, under the headwall: snow, where a ball off the headwall comes down' },
+    { at: [62, HEAD_Y + 2], kind: 'rock', what: 'the headwall (sheer rock)' },
+    { at: [70, HEAD_Y + 44], kind: 'fairway', what: 'the snowfield on top of the headwall' },
     { at: [10, 100], kind: 'rough', what: 'short of the lake' },
     { at: [0, -14], kind: 'rough', what: 'behind the tee' },
     { at: [-190, 160], kind: 'rough', what: 'the village' },

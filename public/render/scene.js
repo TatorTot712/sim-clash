@@ -2,6 +2,7 @@
 // Sim coords: x = east, y = north, z = up (meters).
 // Three coords: x = east, y = up, z = -north.
 import * as THREE from 'three';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 import { PostFX } from './postfx.js';
 import { loadHDRIEnvironment, makeSun, makeGroundedSkybox, makeFallbackEnv } from './env.js';
 import { makeAerialFog } from './atmosphere.js';
@@ -33,6 +34,7 @@ import { isPlayFraming, ballReadScale, pinReadScale } from './framing.js';
 import { ShotTracer, makeGlow, makeLandingRing, makeBallShadow, makeDropLine, landingRingAlpha, rocketSpeedK } from './shot-fx.js';
 import { LineupFx } from './lineup-fx.js';
 import { SeeOverRig } from './see-over-rig.js';   // v2:seeover
+import { roomBehind } from './see-over.js';   // v6:walls
 import { ImpactFx, impactSchedule } from './impact-fx.js';
 import { isNearGreen } from '../map-frame.mjs';
 import { makePin, makeTeeMarkers } from './pin-flag.js';
@@ -57,9 +59,22 @@ import { parseLook, applyLook, lookSkySetting, lookSkyPreset, lookSkyPaint, look
 import { paintedSkyEnvironment } from './arcade-sky.js';   // a theme's painted sky (night, dusk, volcano)
 import { FarWorld } from './far-world.js';   // v3:environment a themed stage's panorama sky and the far world in front of it
 import { WorldEvents } from './world-events.js';   // v3:living ambient life and the world's reactions to play (docs/living-world.md)
+import { Golfer, golferCamera, preloadGolfer, GLIDE, glideAt, glideSeconds, glideLift } from './golfer.js';   // v6:golfer a rival drawn at its ball, swinging (v6.2 and the camera that films it)
 import { BallSkins, ballSkinColor } from './ball-skins.js';   // v2:look the ball takes the look of the armed power-up ball
 
 const V = (x, y, z) => new THREE.Vector3(x, z, -y); // sim -> three
+// v6:golfer the address camera while a rival stands over its ball: a camera of its own, just
+// behind the figure and a step to the ball's side of it (v6.1: "we should be right close to
+// the player"); v6.2: framed per shot so the target can be read (a putt and a chip show the
+// hole), a slow push-in through the line-up, and a pose that sees past trees, props, gadgets
+// and the ground (golfer.js golferCamera, GOLFER_CAM).
+// v6:golfer v6.2 THE GLIDE. In a match with a rival, when the picture moves to another ball
+// without a flight (the ball that is up changes: to the rival's, back to the player's, the
+// rival's next) the camera does not ease exponentially (a lurch: most of the move in the first
+// half second, through whatever is between) but glides: one eased move whose length grows
+// with the distance, lifted over the ground in the middle, the look moving with it, so the eye
+// can follow where it went. The address camera's own easing takes over once it is there.
+// (golfer.js GLIDE, glideAt, glideSeconds)
 const _turnAxis = new THREE.Vector3(), _turnQ = new THREE.Quaternion();
 const _rocketBack = new THREE.Vector3();
 // The ball is drawn larger than life (BALL_R, and more at a distance: ballReadScale), so
@@ -314,6 +329,8 @@ export class GolfScene {
     // v3:gadgets what a swing can hit on a stage (geo.gadgets; gadgets.js): drawn here, played by the server
     this.gadgets = new GadgetLayer({ scene: this.scene, hAt: (x, y) => this.hAt(x, y), groundAt: (x, y) => this.drawnGroundAt(x, y), V, onChange: () => { this._shadowsDirty = true; },
       env: () => ({ quality: this.quality?.level || 'high', night: this.look === 'arcade' && this._arcadeLook?.timeOfDay === 'night' }) });
+    // v6:golfer a seat the game plays (a rival), drawn at its ball: showGolfer() / hideGolfer() below
+    this.golfer = new Golfer({ scene: this.scene, groundAt: (x, y) => this.hAt(x, y) });
     // v3:living what moves through a stage by itself and answers the game (geo.life; world-events.js): scenery only
     this.worldEvents = new WorldEvents({ scene: this.scene, V, hAt: (x, y) => this.hAt(x, y), waterAt: (x, y) => this.waterLevelAt(x, y), renderer: this.renderer, props: () => this.props, style: () => lookProps(this),
       env: () => ({ arcade: this.look === 'arcade' && !!this._arcadeLook, quality: this.quality?.level || 'high', theme: this._arcadeLook?.theme || null, timeOfDay: this._arcadeLook?.timeOfDay || 'day', night: this._arcadeLook?.timeOfDay === 'night', reduced: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches }) });
@@ -1919,6 +1936,9 @@ export class GolfScene {
     this.setBall(ballPos);
     this.aimDeg = aimDeg;
     this.orbit = { yaw: 0, dist: 14, height: 4.6 };
+    this._golferCam = null;   // v6:golfer (a new hole starts from the player's own camera)
+    this._golferLeaving = null; this._glide = null; this._glidePrevT = null;   // v6.2 (and no glide across it: a new hole snaps)
+    if (this.golfer) this.golfer.hide();
     this.camMode = 'idle';
     this._snapIdleCam();
     this._activeHole = hole;
@@ -1936,11 +1956,126 @@ export class GolfScene {
   setBall(p) {
     this.ball.visible = true;   // back from the water, if the last shot went in
     this.ballSim = { x: p.x, y: p.y };
-    const z = this.hAt(p.x, p.y);
+    // hard: a ball at rest on a set piece (a bridge's deck, a roof, a rock spire's top) carries
+    // the height it lies at (state.ball.z, lib/game.js); this page's ground knows no set pieces
+    const z = Number.isFinite(p.z) ? p.z : this.hAt(p.x, p.y);
     this._ballBase = z;
     this.ball.position.copy(V(p.x, p.y, z));
     this._seatBall();
     this._buildMarkers();
+    this._golferFollow();
+  }
+
+  // ---------- v6:golfer the rival at its ball ----------
+  // The figure of a seat the game plays (golfer.js), standing over the ball that is in play,
+  // facing the aim. kind: 'full' | 'iron' | 'pitch' | 'chip' | 'putt' (golfer.js SWINGS).
+  // While it is there the address camera stands closer (GOLFER_CAM), so the figure is worth
+  // looking at; it eases in and out with the address camera's own easing. Resolves false when
+  // the character has no model (nothing is drawn and nothing else changes).
+  // v6.2 distM: how far the shot goes (the stroke's size, the framing of a chip or a putt);
+  // reduced: the clip alone, no fidgets (the system's reduced-motion setting).
+  async showGolfer(url, { kind = 'full', distM = NaN, reduced = false } = {}) {
+    if (!this.ballSim) return false;
+    this._golferLeaving = null;
+    this.golfer.lifeOn = !reduced;
+    this.golfer.viewer = this.camera;
+    const ok = await this.golfer.show(url, { x: this.ballSim.x, y: this.ballSim.y, aimDeg: this.aimDeg, kind, distM });
+    if (ok === null) return false;   // a later call took over while this one was loading: what is on screen is its business
+    if (!ok) { this.hideGolfer(); return false; }
+    // (the ball or the aim may have moved while the model was loading)
+    this.golfer.place({ x: this.ballSim.x, y: this.ballSim.y, aimDeg: this.aimDeg });
+    try { this.golfer.dress(lookProps(this)); } catch (_) { /* its own materials */ }   // v6.2 shaded as the stage's own set pieces are
+    this._golferCam = { kind, distM, at: performance.now(), pose: null, key: '' };
+    this._shadowsDirty = true;
+    return true;
+  }
+
+  // soft: the figure stays while the picture leaves it (it goes once it is off the frame, or
+  // after a few seconds), so it never vanishes in plain view
+  hideGolfer({ soft = false } = {}) {
+    this._golferCam = null;
+    this._shadowsDirty = true;
+    if (soft && this.golfer.visible) { this._golferLeaving = { at: performance.now() }; return; }
+    this._golferLeaving = null;
+    this.golfer.hide();
+  }
+
+  /** v6.2 the model of a rival who will play, loaded now (the match has started) so its first turn does not wait for it. */
+  preloadGolfer(url) { return preloadGolfer(url).catch(() => false); }
+
+  // v6.2 the figure that is leaving: gone once it is out of the frame (or 3 s on)
+  _golferLeave() {
+    const L = this._golferLeaving;
+    if (!L) return;
+    const g = this.golfer;
+    if (!g.visible) { this._golferLeaving = null; return; }
+    const p = g.rig.position.clone().add(new THREE.Vector3(0, 1, 0)).project(this.camera);
+    const out = p.z > 1 || Math.abs(p.x) > 1.25 || Math.abs(p.y) > 1.25;
+    if (out || performance.now() - L.at > 3000) { this._golferLeaving = null; g.hide(); this._shadowsDirty = true; }
+  }
+
+  // v6.2 the pose of the camera on a rival's turn (golfer.js golferCamera), worked out again
+  // only when the ball, the aim or the shot changes; the push-in is laid over it every frame
+  _golferPose() {
+    const gc = this._golferCam;
+    const bx = this.ballSim.x, by = this.ballSim.y, bz = this.hAt(bx, by);
+    const key = `${bx.toFixed(2)},${by.toFixed(2)},${this.aimDeg.toFixed(2)},${gc.kind},${gc.distM}`;
+    if (gc.key !== key || !gc.pose) {
+      let crowns = null;
+      try { crowns = this.seeOver && typeof this.seeOver._crownField === 'function' ? this.seeOver._crownField() : null; } catch (_) { crowns = null; }
+      // a sight line is blocked where it passes under the top of a crown, a prop or a gadget (crownField soft)
+      const blocked = crowns && crowns.count ? (a, b) => {
+        for (let i = 1; i < 12; i++) {
+          const u = i / 12, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, z = a.z + (b.z - a.z) * u;
+          if (crowns.soft(x, y) > z) return true;
+        }
+        return crowns.core(a.x, a.y, a.z) > -Infinity;
+      } : null;
+      const hand = this.golfer.asset && this.golfer.asset.m.rightHanded === false ? -1 : 1;
+      gc.pose = golferCamera({ ball: { x: bx, y: by, z: bz }, aimDeg: this.aimDeg, kind: gc.kind, distM: gc.distM, hand, groundAt: (x, y) => this.hAt(x, y), blocked });
+      gc.key = key;
+    }
+    // the push-in: from a little further back to the pose, over the first five seconds
+    const p = gc.pose;
+    const push = 1 - glideAt((performance.now() - gc.at) / 5200);
+    const k = 1 + (p.kind === 'full' ? 0.16 : p.kind === 'short' ? 0.12 : 0.1) * push;
+    return {
+      cam: { x: p.look.x + (p.cam.x - p.look.x) * k, y: p.look.y + (p.cam.y - p.look.y) * k, z: p.look.z + (p.cam.z - p.look.z) * k },
+      look: p.look,
+    };
+  }
+
+  // v6.2 THE GLIDE (golfer.js GLIDE): in a match with a rival (glideOn), a move of the address
+  // camera's target bigger than GLIDE.jumpM is flown as one eased, lifted move; the target may
+  // change while it flies (the figure appears at the ball it is going to): it is followed.
+  _glideStep(dt) {
+    const T = this.camPosT;
+    const jumped = this._glidePrevT ? this._glidePrevT.distanceTo(T) : 0;   // (measured before the copy below: it is the same vector)
+    this._glidePrevT = (this._glidePrevT || new THREE.Vector3()).copy(T);
+    let gl = this._glide;
+    if (!gl && jumped > GLIDE.jumpM && this.camera.position.distanceTo(T) > GLIDE.jumpM) {
+      const d = this.camera.position.distanceTo(T);
+      gl = this._glide = { from: this.camera.position.clone(), fromLook: this.lookCur.clone(), t: 0, dur: glideSeconds(d), lift: glideLift(d) };
+    }
+    if (!gl) return false;
+    gl.t += dt;
+    const e = glideAt(gl.t / gl.dur);
+    const pos = gl.from.clone().lerp(T, e);
+    pos.y += gl.lift * Math.sin(Math.PI * e);
+    // never through the ground on the way
+    const floor = this.hAt(pos.x, -pos.z) + GLIDE.clearM * Math.sin(Math.PI * e);
+    if (pos.y < floor) pos.y = floor;
+    this.camera.position.copy(pos);
+    // (the look gets there a little ahead of the camera: it comes down onto the ball it is going to, not onto the turf in front of it)
+    this.lookCur.copy(gl.fromLook).lerp(this.lookT, glideAt(Math.min(1, (gl.t / gl.dur) * 1.3)));
+    if (gl.t >= gl.dur) this._glide = null;
+    return true;
+  }
+
+  // the figure keeps its place over the ball and its face to the aim while it is at address
+  _golferFollow() {
+    const g = this.golfer;
+    if (g && g.visible && g.state === 'address' && this.ballSim) g.place({ x: this.ballSim.x, y: this.ballSim.y, aimDeg: this.aimDeg });
   }
 
   // the ball's height: its bottom on the ground (or where the flight has it), at its drawn size
@@ -1962,12 +2097,12 @@ export class GolfScene {
     const distM = Math.hypot(dx, dy);
     if (distM < 55) return; // putt/short — no markers
     const ux = dx / distM, uy = dy / distM;
-    const yd = 0.9144;
+    const yd = U.isMetric() ? 1 : 0.9144;   // v5:units a marker every 100 yd, or every 100 m
     for (let d = 100; d * yd < distM - 11; d += 100) {
       const x = bx + ux * d * yd, y = by + uy * d * yd;
       const el = document.createElement('div');
       el.className = 'dist-marker';
-      el.innerHTML = `${d}<span>y</span>`;
+      el.innerHTML = `${d}<span>${U.yShort()}</span>`;
       this.markerLayer.appendChild(el);
       this.markers.push({ world: V(x, y, this.hAt(x, y) + 1.4), el });
     }
@@ -1996,6 +2131,7 @@ export class GolfScene {
     this.aimDeg = aimDeg;
     this._aimLineUpdate();
     this._lineupArcs();
+    this._golferFollow();
   }
 
   // ---------- lining up ----------
@@ -2073,7 +2209,7 @@ export class GolfScene {
     flags.forEach((fl, i) => {
       const f = this._practiceFlags[i];
       f.group.position.copy(V(fl.x, fl.y, this.hAt(fl.x, fl.y)));
-      f.setLabel(fl.yd);
+      f.setLabel(U.yd(fl.yd));   // v5:units
     });
   }
 
@@ -2271,8 +2407,8 @@ export class GolfScene {
         this.apexGlow.position.copy(a.p);
       }
       if (this._fx.land) this.landRing.position.copy(this._fx.land.p);
-      this.shotLabels.apex.innerHTML = this._fx.apex ? `<span>APEX</span> ${Math.round(this._fx.apex.ft)} ft` : '';
-      this.shotLabels.land.innerHTML = this._fx.land ? `<span>CARRY</span> ${Math.round(carryYd)} yd` : '';
+      this.shotLabels.apex.innerHTML = this._fx.apex ? `<span>APEX</span> ${U.height(this._fx.apex.ft)}` : '';   // v5:units
+      this.shotLabels.land.innerHTML = this._fx.land ? `<span>CARRY</span> ${U.yards(carryYd)}` : '';
     }
   }
 
@@ -2535,17 +2671,34 @@ export class GolfScene {
   // (_addressZoom), where at 58 a green 350 m off was a pixel deep. Chips and putts keep
   // the wide lens.
   _idleTargets(snap = false) {
+    // v6:golfer a rival is over the ball: the camera is its own, close behind the figure (the
+    // figure is the subject; the see-over rig, which frames the TARGET for a player lining up,
+    // stands down until the figure has gone). v6.2 per shot, past what stands in the way, with
+    // its push-in (_golferPose); a move there from another ball is a glide (_glideStep).
+    if (this._golferCam && this.golfer.visible) {
+      const p = this._golferPose();
+      this.camPosT.copy(V(p.cam.x, p.cam.y, p.cam.z));
+      this.lookT.copy(V(p.look.x, p.look.y, p.look.z));
+      this._addressZoom = 1;
+      return;
+    }
     const rad = (this.aimDeg + this.orbit.yaw) * Math.PI / 180;
     const dx = Math.sin(rad), dy = Math.cos(rad);
     const bx = this.ballSim.x, by = this.ballSim.y;
     const bz = this.hAt(bx, by);
-    const cx = bx - dx * this.orbit.dist, cy = by - dy * this.orbit.dist;
+    // v6:walls a ball at the foot of a sheer wall that is behind it: the camera stands in front of
+    // the wall, nearer the ball, not on top of it (see-over.js roomBehind)
+    const dist = roomBehind({ x: bx, y: by }, dx, dy, (x, y) => this.hAt(x, y), this.orbit.dist);
+    const cx = bx - dx * dist, cy = by - dy * dist;
     const cz = Math.max(this.hAt(cx, cy) + 1.7, bz + this.orbit.height);
     this.camPosT.copy(V(cx, cy, cz));
     const pinD = Math.hypot(this.pinSim.x - bx, this.pinSim.y - by);
-    const toBall = Math.atan2(cz - bz, this.orbit.dist);
-    const toPin = Math.atan2(cz - this.hAt(this.pinSim.x, this.pinSim.y), this.orbit.dist + Math.max(pinD, 1));
-    const pitch = toPin + 0.285 * (toBall - toPin);
+    const toBall = Math.atan2(cz - bz, dist);
+    const toPin = Math.atan2(cz - this.hAt(this.pinSim.x, this.pinSim.y), dist + Math.max(pinD, 1));
+    // (v6:walls standing nearer than usual, in front of a wall: the ball is steeply below the camera, so
+    // it looks down far enough to keep it in the frame, whatever the lens is doing)
+    let pitch = toPin + 0.285 * (toBall - toPin);
+    if (dist < this.orbit.dist - 0.5) pitch = Math.max(pitch, toBall - 0.22);
     this.lookT.copy(V(cx + dx * 80, cy + dy * 80, cz - Math.tan(pitch) * 80));
     this._addressZoom = 1 + 0.31 * THREE.MathUtils.smoothstep(pinD, 60, 160);
     this.seeOver.idleTargets(snap);   // v2:seeover (arcade) the pose that SEES the target, when this one does not
@@ -2630,8 +2783,13 @@ export class GolfScene {
     const flying = this.camMode === 'static' && this.anim && this.anim.plan;
     const k = capture?.snapCamera || flying ? 1 : 1 - Math.exp(-4.2 * dt);
     const kLook = capture?.snapCamera || flying ? 1 : 1 - Math.exp(-4.2 * dt);
-    this.camera.position.lerp(this.camPosT, k);
-    this.lookCur.lerp(this.lookT, kLook);
+    // v6:golfer v6.2 in a match with a rival a move to another ball is a glide (_glideStep)
+    const gliding = this.camMode === 'idle' && this.glideOn && !capture?.snapCamera && this._glideStep(dt);
+    if (this.camMode !== 'idle' || !this.glideOn) { this._glide = null; this._glidePrevT = null; }
+    if (!gliding) {
+      this.camera.position.lerp(this.camPosT, k);
+      this.lookCur.lerp(this.lookT, kLook);
+    }
     this.camera.lookAt(this.lookCur);
     if (flying && this._flightRoll) this.camera.rotateZ(-this._flightRoll);   // v2:camera the ball cam's bank (+ = leaning right)
     // lens: the flight camera zooms in on the drop (flight-camera.js); address frames a
@@ -2701,6 +2859,13 @@ export class GolfScene {
     if (this._waterUpdate) this._waterUpdate(frameTime);
     this.props.update(frameTime, this.camera);   // the procedural props' cheap motion (a uniform; nothing without them); v3:stadium the camera: the crowd's level of detail
     this.gadgets.update(frameTime, this.camera);   // v3:gadgets their idle motion and the reactions (nothing without them)
+    if (this.golfer.visible && this.anim) this.golfer.watch(this.ball.position);   // v6:golfer v6.2 it watches its ball fly
+    if (this.golfer.visible) this.golfer.nearCamera(this.camera.position);       // v6:golfer v6.2 ... and fades for a camera that passes through it
+    this.golfer.update(dt);   // v6:golfer the rival's address and swing (nothing while it is hidden)
+    this._golferLeave();      // v6:golfer v6.2 a figure the picture is leaving goes once it is off the frame
+    // v6:golfer v6.2 a figure that moves has a shadow that moves with it: the cached shadow map is redrawn
+    // ~15 times a second while it is on screen (it is twice a second otherwise), and its contact shadow is its own
+    if (this.golfer.visible && this.golfer.state !== 'hidden' && performance.now() / 1000 - (this._shadowAt || 0) > 1 / 15) this._shadowsDirty = true;
     // v2:seeover (was v2:qa's setViewer) one pass-through: a prop on the arcade's line of sight to the ball, a big
     // prop the camera is inside, or one the ball at rest lies inside, is drawn as a ghost (props.js setSeeThrough)
     { const cp = this.camera.position; this.props.setSeeThrough(this.seeOver.passLine(), { x: cp.x, y: -cp.z, z: cp.y }, this.anim || !this.ballSim ? null : this.ballSim); }

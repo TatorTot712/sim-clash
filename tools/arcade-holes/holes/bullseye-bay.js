@@ -235,8 +235,8 @@ module.exports = {
     par: 3,
     name: 'Bullseye Bay',
     line: [TEE, PIN],
-    note: 'Closest to the pin. 115 yards from the rim of the caldera, 26 metres down to a round green 40 metres across: it plays two clubs less. The beach round it is sand; past the beach is wet.',
-    greenNote: 'Round, nearly level, tilted a touch towards the tee. The rings are 3, 7, 11, 15 and 19 metres from the flag.',
+    note: 'Closest to the pin. 115 yards from the rim of the caldera, 85 feet down to a round green 44 yards across: it plays two clubs less. The beach round it is sand; past the beach is wet.',
+    greenNote: 'Round, nearly level, tilted a touch towards the tee. Five rings round the flag, evenly spaced.',
   },
   surfaces: [
     { kind: 'tee', poly: tee },

@@ -81,6 +81,7 @@ export const SCREENS = Object.freeze({
 // `game: true`: a way of playing (a big tile); the rest are the small print.
 export const MAIN_ITEMS = Object.freeze([
   { id: 'versus', label: 'VERSUS', sub: 'TWO PLAYERS · HEAD TO HEAD', to: 'versus', tone: 'duel', game: true },
+  { id: 'rivals', label: 'RIVALS', sub: 'ONE PLAYER · TWELVE RIVALS · CLIMB THE LADDER', to: 'versus', tone: 'p1', game: true, mode: 'rivals' },   // v5:rival the match UI's own ladder screen (public/arcade/rival.js), as PARTY is its lobby for four
   { id: 'party', label: 'PARTY', sub: '2 TO 4 PLAYERS · SKINS · RACE · KNOCKOUT', to: 'versus', tone: 'party', game: true, mode: 'party' },
   { id: 'bullseye', label: 'BULLSEYE', sub: '1 TO 4 PLAYERS · DARTS WITH A GOLF BALL', to: 'bullseye', tone: 'gold', game: true, mode: 'bullseye' },
   { id: 'duel', label: 'TRICK SHOT DUEL', sub: 'TWO PLAYERS · CALL IT · MATCH IT', to: 'duel', tone: 'duel', game: true, mode: 'duel' },
@@ -281,6 +282,9 @@ export function cueFor(effect) {
 }
 
 // ---------------------------------------------------------------- small sums
+// v5:display One connected display as the DISPLAY setting names it (GET /api/display): "2 · 1920×1080 · MAIN".
+export const displayLabel = (d) => `${d.n} · ${d.width}×${d.height}${d.primary ? ' · MAIN' : ''}`;
+
 export const relText = (n) => (n == null ? '–' : n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`);
 
 // A test swing that fits the shot in front of the player: [carry yd, ball mph, launch deg, spin rpm].

@@ -20,9 +20,9 @@
 // linked by this module; the match's own pieces (.mt-) are reused wherever they fit.
 import {
   MatchUI, playerOf, slotOf, bySlot, shout, scoreName, toGoText, ftText, introStage, introHoleNumber, ballInfo, ballWord,
-  stageRoutes, silhouette, duelView, menuItems, kit,
-} from './match.js';
+  stageRoutes, silhouette, duelView, menuItems, kit, BOT_TURN_BANNER_MS, BOT_TURN_DELAY_MS } from './match.js';
 import { PLAYER_COLORS, PLAYER_MARKS, slotColor, slotMark } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const { esc, fmt, big, profileChip, stageFacts, themeStyle, windChip, windBadge, trophySvg, voiceName } = kit;
 const PICK_KEY = 'sim-clash.party.pick';
@@ -128,7 +128,7 @@ export function partyNeed(m, p) {
   if (!p.strokes) {
     const st = m.stage || {};
     const yd = p.teeYd || st.lengthYd;
-    const len = fog ? '???' : yd ? `${Math.round(yd)} YD` : '';
+    const len = fog ? '???' : yd ? U.yards(yd, { up: true }) : '';   // v5:units
     if (st.freeBall && m.phase === 'play') return { text: `${ballWord(st.freeBall)} LOADED${len ? ` · ${len}` : ''}`, tone: 'rocket' };
     return { text: [p.teeYd ? 'FORWARD TEE' : 'TEE SHOT', len, par ? `PAR ${par}` : ''].filter(Boolean).join(' · '), tone: 'info' };
   }
@@ -319,11 +319,11 @@ export class PartyUI extends MatchUI {
   _fixParty() {
     const pk = this.ppick;
     pk.count = Math.max(2, Math.min(4, +pk.count || 2));
-    const has = (id) => this.players.some((p) => p.id === id);
+    const has = (id, i) => this.players.some((p) => p.id === id) || Boolean(i > 0 && this._partyRival?.(id));   // v5:rival a rival PLAYER 1 has opened may sit in slots 2 to 4
     const taken = new Set();
     for (let i = 0; i < 4; i++) {
       if (i >= pk.count) { continue; }
-      if (!has(pk.ids[i]) || taken.has(pk.ids[i])) pk.ids[i] = (this.players.find((p) => !taken.has(p.id) && !pk.ids.slice(0, pk.count).includes(p.id)) || this.players.find((p) => !taken.has(p.id)) || {}).id ?? null;
+      if (!has(pk.ids[i], i) || taken.has(pk.ids[i])) pk.ids[i] = (this.players.find((p) => !taken.has(p.id) && !pk.ids.slice(0, pk.count).includes(p.id)) || this.players.find((p) => !taken.has(p.id)) || {}).id ?? null;
       if (pk.ids[i]) taken.add(pk.ids[i]);
     }
     if (!['skins', 'stroke', 'elim'].includes(pk.format)) pk.format = 'skins';
@@ -332,6 +332,7 @@ export class PartyUI extends MatchUI {
   _partyIds() { return this.ppick.ids.slice(0, this.ppick.count).filter(Boolean); }
   /** Ask the server what help it would suggest for the players in the lobby (their records); shown, never applied. */
   async _suggest(ids = this.lobbyKind === 'party' ? this._partyIds() : [this.pick.a, this.pick.b].filter(Boolean)) {
+    ids = ids.filter((id) => !String(id).startsWith('rival:'));   // v5:rival a rival has no record to suggest from
     const key = ids.join(',');
     if (ids.length < 2 || key === this._suggestKey) return;
     this._suggestKey = key;
@@ -350,7 +351,7 @@ export class PartyUI extends MatchUI {
     const pk = this.ppick;
     const arr = ui.arrive || '';
     ui.arrive = null;
-    const P = (id) => this.players.find((x) => x.id === id) || null;
+    const P = (id) => this.players.find((x) => x.id === id) || this._partyRival?.(id) || null;   // v5:rival { id, name, rival } for a rival's seat
     const stages = this._stages();
     const card = partyCard(pk.format);
     const n = pk.count;
@@ -366,16 +367,17 @@ export class PartyUI extends MatchUI {
       const lv = p ? this._helpLevel(p.id) : 0;
       const sug = p ? +this.suggested[p.id] || 0 : 0;
       const info = this.helpLevels[lv] || HELP_FALLBACK[lv];
-      const list = this.players.map((x) => `<button type="button" class="mt-roster-b ${x.id === pk.ids[i] ? 'on' : ''}" data-pt="pick" data-slot="${i}" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('');
+      const list = this.players.map((x) => `<button type="button" class="mt-roster-b ${x.id === pk.ids[i] ? 'on' : ''}" data-pt="pick" data-slot="${i}" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')
+        + (i > 0 ? this._partyRivalPicks?.(i, pk.ids[i]) || '' : '');   // v5:rival the rivals PLAYER 1 has opened
       return `<div class="pt-slot ${pcls(num)} ${open ? 'pt-open' : ''} ${p ? '' : 'pt-empty'} ${arr === `slot-${i}` ? 'mt-arrive' : ''}">
         <i class="pt-slot-bg"></i>
         <button type="button" class="pt-slot-main" data-pt="picker" data-slot="${i}" aria-expanded="${open}">
           <span class="mt-slot">${markOf(num)}PLAYER ${num}</span>
           ${big(p ? p.name.toUpperCase() : 'TAP TO PICK', 'pt-slot-name')}
-          ${p ? (profileChip(this.profiles[p.id]) || '<span class="mt-chip"><b class="mt-rank">NEW CHALLENGER</b></span>') : ''}
+          ${p && p.rival ? `<span class="mt-chip"><b class="mt-rank">RIVAL · LEVEL ${esc(p.rival.level)}</b></span>` /* v5:rival */ : p ? (profileChip(this.profiles[p.id]) || '<span class="mt-chip"><b class="mt-rank">NEW CHALLENGER</b></span>') : ''}
         </button>
         ${num > 2 && i === n - 1 ? `<button type="button" class="pt-slot-x" data-pt="remove-slot" aria-label="Remove player ${num}">×</button>` : ''}
-        ${p ? `<div class="pt-help" title="${esc(info.text)}">
+        ${p && !p.rival ? `<div class="pt-help" title="${esc(info.text)}">
           <span class="pt-help-k">HELP</span>
           <div class="pt-help-seg">${[0, 1, 2, 3].map((v) => `<button type="button" class="${v === lv ? 'on' : ''} ${v === sug && sug > 0 && v !== lv ? 'pt-sug' : ''}" data-pt="help" data-id="${esc(p.id)}" data-val="${v}" aria-pressed="${v === lv}">${v === 0 ? 'OFF' : v}</button>`).join('')}</div>
           <span class="pt-help-t ${lv ? 'on' : ''}">${esc(lv ? info.text : sug > 0 ? `SUGGESTED FOR THIS LOBBY: HELP ${sug}` : 'NO HELP · PLAYS IT STRAIGHT')}</span>
@@ -406,7 +408,7 @@ export class PartyUI extends MatchUI {
     const ids = this._partyIds();
     const can = ids.length === n && new Set(ids).size === n && !this.active && !ui.busy;
     const helped = ids.filter((id) => this._helpLevel(id) > 0).length;
-    const summary = [pk.powerups === 'off' ? 'NO POWER-UPS' : pk.powerups === 'unlimited' ? 'UNLIMITED POWER-UPS' : 'POWER-UP LOADOUT', pk.order === 'shuffle' ? 'SHUFFLED STAGES' : '', pk.hazardLosesHole ? 'HAZARD: OUT OF THE HOLE' : '', pk.putting === 'easy' ? 'EASY PUTTING' : pk.putting === 'off' ? 'REAL PUTTING' : '', helped ? `${helped} WITH HELP` : ''].filter(Boolean).join(' · ');
+    const summary = [pk.powerups === 'off' ? 'NO POWER-UPS' : pk.powerups === 'unlimited' ? 'UNLIMITED POWER-UPS' : 'POWER-UP LOADOUT', pk.order === 'shuffle' ? 'SHUFFLED STAGES' : '', pk.hazardLosesHole ? 'HAZARD: OUT OF THE HOLE' : '', pk.putting === 'easy' ? 'EASY PUTTING' : pk.putting === 'off' ? 'REAL PUTTING' : '', helped ? `${helped} WITH HELP` : '', ids.some((id) => String(id).startsWith('rival:')) ? 'RIVAL PLAYING · NO PRIZES' /* v5:rival */ : ''].filter(Boolean).join(' · ');
     const html = `
       <div class="mt-bg pt-lobby-bg" aria-hidden="true"><i class="pt-bg-a"></i><i class="pt-bg-b"></i><i class="mt-dots"></i></div>
       <header class="mt-lobby-head">
@@ -448,6 +450,7 @@ export class PartyUI extends MatchUI {
     const at = pk.ids.findIndex((x, j) => j < pk.count && x === id);
     if (at >= 0 && at !== i) pk.ids[at] = pk.ids[i];   // swap rather than pick one twice
     pk.ids[i] = id;
+    if (this._partyRival) this._fixParty();   // v5:rival a rival never sits in slot 1, nor in a seat PLAYER 1 has not opened
     this.lobbyUi.picker = null;
     this.lobbyUi.arrive = `slot-${i}`;
     this._saveParty();
@@ -536,6 +539,7 @@ export class PartyUI extends MatchUI {
         const v = Math.max(0, Math.min(3, +b.dataset.val || 0));
         this._cue(v ? 'toggle-on' : 'toggle-off');
         if (v) pk.help[b.dataset.id] = v; else delete pk.help[b.dataset.id];
+        this._keepHelp?.(b.dataset.id, v);   // v5:rival remembered with the player
         this._saveParty(); this._renderLobby();
         break;
       }
@@ -696,16 +700,16 @@ export class PartyUI extends MatchUI {
       <div class="mt-stage-main">
         <span class="mt-stage-kicker">HOLE ${n}</span>
         ${big(String(st.name || '').toUpperCase(), 'mt-stage-name')}
-        <div class="mt-stage-facts">${st.par ? `<b>PAR ${esc(st.par)}</b>` : ''}${st.lengthYd ? `<b>${Math.round(st.lengthYd)} YD</b>` : ''}${diff}</div>
-        ${st.blurb ? `<p class="mt-stage-blurb">${esc(st.blurb)}</p>` : ''}
+        <div class="mt-stage-facts">${st.par ? `<b>PAR ${esc(st.par)}</b>` : ''}${st.lengthYd ? `<b>${U.yards(st.lengthYd, { up: true })}</b>` : ''}${diff}</div>
+        ${st.blurb ? `<p class="mt-stage-blurb">${esc(U.text(st.blurb))}</p>` : ''}
         ${routes.length ? `<div class="mt-routes">${routes.map((r, i) => `<span class="mt-route mt-route-${r.id}" style="--d:${(0.95 + i * 0.13).toFixed(2)}s"><b>${r.label}</b><em>${esc(r.name)}</em></span>`).join('')}</div>` : ''}
         <div class="mt-gadgets" data-stage="${esc(st.id || '')}">${this._gadgetChips(st.id)}</div>
       </div>
-      ${free ? `<div class="mt-rocket" style="--c:${esc(free.color)}"><i aria-hidden="true">${esc(free.emoji || '🚀')}</i>${big(`${ballWord(free.id)} HOLE`, 'mt-rocket-t')}<span>FREE ${esc(ballWord(free.id))} BALL ON THE TEE</span></div>` : ''}
+      ${free ? `<div class="mt-rocket" style="--c:${esc(free.color)}"><i aria-hidden="true">${esc(free.emoji || '🚀')}</i>${big(`${ballWord(free.id)} HOLE`, 'mt-rocket-t')}<span>FREE ${esc(ballWord(free.id))} BALL ON THE TEE</span>${free.effect ? `<span>${esc(free.effect)}</span>` : '' /* v5:clarity what it does to the tee shot */}</div>` : ''}
       ${windChip(st.wind || tourEntry.wind)}
       <div class="mt-stage-foot pt-stage-foot">
         ${this._standingsStrip(m)}
-        <div class="pt-stage-line">${hon ? `<span class="mt-honour ${pcls(slotOf(m, hon.id))}"><i></i>${esc(shout(hon.name))} TEES OFF</span>` : ''}${fwd.map((p) => `<span class="pt-fwd ${pcls(slotOf(m, p.id))}">${markOf(slotOf(m, p.id))}${esc(shout(p.name))} · FORWARD TEE · ${Math.round(p.teeYd)} YD</span>`).join('')}</div>
+        <div class="pt-stage-line">${hon ? `<span class="mt-honour ${pcls(slotOf(m, hon.id))}"><i></i>${esc(shout(hon.name))} TEES OFF</span>` : ''}${fwd.map((p) => `<span class="pt-fwd ${pcls(slotOf(m, p.id))}">${markOf(slotOf(m, p.id))}${esc(shout(p.name))} · FORWARD TEE · ${U.yards(p.teeYd, { up: true })}</span>`).join('')}</div>
       </div>
       <div class="mt-ready"><i></i></div>
       <span class="mt-loading">LOADING THE COURSE</span>
@@ -775,12 +779,15 @@ export class PartyUI extends MatchUI {
     this._mem.turnKey = turnKey;
     const need = partyNeed(m, up);
     const slot = slotOf(m, up.id);
+    const bot = !!up.rival;   // v6:golfer (as in match.js: a rival's banner is short, and gone before it swings)
+    if (bot && delay > BOT_TURN_DELAY_MS) delay = BOT_TURN_DELAY_MS;   // v6.2 (it rides the glide to its ball)
     this._flash({
-      turn: true, kicker: `PLAYER ${slot}`, text: need.stake ? `${shout(up.name)}'S UP` : `${shout(up.name)}, YOU'RE UP`, sub: need.text, tone: `p${slot}`, need: need.tone, delay, ms: need.tone === 'must' || need.stake ? 3000 : 2500,
+      turn: true, kicker: `PLAYER ${slot}`, text: need.stake || bot ? `${shout(up.name)}'S UP` : `${shout(up.name)}, YOU'RE UP`, sub: need.text, tone: `p${slot}`, need: need.tone, delay, ms: bot ? BOT_TURN_BANNER_MS : need.tone === 'must' || need.stake ? 3000 : 2500, small: bot,
+      onHide: () => { if (typeof this._turnBannerGone === 'function') this._turnBannerGone(m, up); },
       onShow: () => {
         if (need.stake) { this._moment({ impact: 'heartbeat-hit', say: [voiceName(m, up), need.stake.voice], priority: 2 }); if (need.stake.for === 'tie') this._shake(this.banner); return; }
         const must = need.tone === 'must' && m.phase === 'play';
-        this._moment({ impact: must ? 'heartbeat-hit' : 'turn-chime', say: [voiceName(m, up), must ? 'm-must-hole' : 'm-youre-up'] });
+        this._moment({ impact: must ? 'heartbeat-hit' : 'turn-chime', say: bot && !must ? null : [voiceName(m, up), must ? 'm-must-hole' : 'm-youre-up'] });
         if (need.tone === 'must') this._shake(this.banner);
       },
     });
@@ -903,7 +910,7 @@ export class PartyUI extends MatchUI {
     const ns = m.nextStage;
     const sd = v.kind === 'tied' || (ns && ns.kind === 'tiebreak');
     const next = sd
-      ? `<div class="mt-next mt-next-sd"><span>NEXT</span><b>SUDDEN DEATH</b><em>${ns && ns.name ? esc([String(ns.name).toUpperCase(), ns.lengthYd ? `${Math.round(ns.lengthYd)} YD` : ''].filter(Boolean).join(' · ')) : 'CLOSEST TO THE PIN'}</em></div>`
+      ? `<div class="mt-next mt-next-sd"><span>NEXT</span><b>SUDDEN DEATH</b><em>${ns && ns.name ? esc([String(ns.name).toUpperCase(), ns.lengthYd ? U.yards(ns.lengthYd, { up: true }) : ''].filter(Boolean).join(' · ')) : 'CLOSEST TO THE PIN'}</em></div>`
       : ns ? `<div class="mt-next" style="${themeStyle(ns)}">${silhouette(ns.theme)}<span>NEXT · HOLE ${(m.holeResults || []).length + 1}${ns.freeBall ? ` · ${esc(ballWord(ns.freeBall))} HOLE` : ''}</span><b>${esc(String(ns.name || '').toUpperCase())}</b><em>${esc(stageFacts(ns))}</em></div>`
         : '';
     const rowHtml = (x) => { const s = slotOf(m, x.p.id); return `<div class="pt-res-row ${pcls(s)} ${x.won ? 'pt-res-w' : ''} ${x.gone ? 'pt-res-gone' : ''} ${x.out ? 'pt-res-out' : ''}">
@@ -994,7 +1001,7 @@ export class PartyUI extends MatchUI {
     }).join('');
     const awards = (m.awards || []).slice(0, 5).map((x, i) => {
       const p = playerOf(m, x.playerId);
-      const [val, ...more] = String(x.value ?? '').split(' · ');
+      const [val, ...more] = U.text(String(x.value ?? '')).split(' · ');   // v5:units
       return `<div class="mt-award ${p ? pcls(slotOf(m, p.id)) : ''}" data-award="${esc(x.id || '')}" style="--d:${(1.5 + i * 0.22).toFixed(2)}s">
         <span class="mt-award-l">${esc([String(x.label || x.id || ''), ...more].join(' · ').toUpperCase())}</span>
         <b class="mt-award-p">${p ? esc(shout(p.name)) : ''}</b>
@@ -1010,7 +1017,7 @@ export class PartyUI extends MatchUI {
       </div>
       ${chest.length ? `<div class="mt-chest" style="--d:3.3s">
         <div class="mt-chest-box" aria-hidden="true"><i class="mt-chest-lid"></i><i class="mt-chest-base"></i><i class="mt-chest-glow"></i></div>
-        <div class="mt-chest-balls">${chest.map((c, i) => `<div class="mt-ball mt-r-${esc(c.rarity)}" style="--c:${esc(c.color)};--d:${(3.95 + i * 0.22).toFixed(2)}s"><i class="mt-ball-orb">${esc(c.emoji)}</i><b>${esc(c.name.toUpperCase())}</b><span>${c.kind === 'trick' ? 'TRICK' : esc(String(c.rarity).toUpperCase())}</span></div>`).join('')}</div>
+        <div class="mt-chest-balls">${chest.map((c, i) => `<div class="mt-ball mt-r-${esc(c.rarity)}" style="--c:${esc(c.color)};--d:${(3.95 + i * 0.22).toFixed(2)}s"><i class="mt-ball-orb">${esc(c.emoji)}</i><b>${esc(c.name.toUpperCase())}</b><span>${c.kind === 'trick' ? 'TRICK' : esc(String(c.rarity).toUpperCase())}</span>${c.effect ? `<em>${esc(c.effect)}</em>` : '' /* v5:clarity what the ball does */}</div>`).join('')}</div>
       </div>` : ''}`;
     this._show('winner', `
       <div class="mt-bg mt-win-bg pt-win-bg ${pcls(ws)}" aria-hidden="true"><i class="mt-rays"></i><i class="mt-win-slab"></i><i class="mt-dots"></i></div>

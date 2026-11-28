@@ -11,6 +11,7 @@
 // Keys: up / down, left / right (the other list), Enter (play), C (the camera: the
 // director's choice, or one of the three), Esc (back).
 import { slotColor, slotMark, esc } from './shell-core.js';
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 import { REPLAY_CAMERAS, REPLAY_CAMERA_LABELS } from './replay-core.js';
 
 const WHY = Object.freeze({
@@ -28,8 +29,8 @@ export function highlightLine(h) {
   const said = h.callout && h.callout.text ? String(h.callout.text).toUpperCase() : null;
   const extra = why.find((w) => w !== String(h.title || '').toUpperCase()) || (said && said !== String(h.title || '').toUpperCase() ? said : null);
   if (extra) parts.push(extra);
-  else if (h.isPutt && h.fromYd != null) parts.push(`${Math.round(h.fromYd * 3)} FT PUTT`);
-  else if (!h.isPutt && h.carryYd != null) parts.push(`${Math.round(h.carryYd)} YD CARRY`);
+  else if (h.isPutt && h.fromYd != null) parts.push(`${U.feet(h.fromYd * 3, { up: true })} PUTT`);   // v5:units
+  else if (!h.isPutt && h.carryYd != null) parts.push(`${U.yards(h.carryYd, { up: true })} CARRY`);
   return parts;
 }
 
@@ -95,7 +96,7 @@ export function mount(ctx) {
       const line = highlightLine(h);
       return `<button type="button" class="hl-item${n === ui.cursor ? ' hl-on' : ''}" data-i="${n}" ${h.replayable === false ? 'disabled' : ''} ${c ? `style="--c:${c}"` : ''}>
         <i class="hl-play${ranked ? ' hl-rank' : ''}" aria-hidden="true">${ranked ? at + 1 : '▶'}</i>
-        <span><b class="hl-what">${h.shotOfMatch ? '<i class="hl-star" title="Shot of the match">★</i>' : ''}${esc(String(h.title || 'REPLAY').toUpperCase())}</b>
+        <span><b class="hl-what">${h.shotOfMatch ? '<i class="hl-star" title="Shot of the match">★</i>' : ''}${esc(U.text(String(h.title || 'REPLAY').toUpperCase()))}</b>
           <span class="hl-line">${h.player && h.player.name ? `${slot ? `<i>${esc(slotMark(slot))}</i>` : ''}<em>${esc(String(h.player.name).toUpperCase())}</em>` : ''}${line.map((x) => `<span>· ${esc(x)}</span>`).join('')}</span></span>
         <b class="hl-pts">${h.points ? fmt(h.points) : '–'}<span>PTS</span></b></button>`;
     };

@@ -18,6 +18,9 @@
 // public/arcade/match.css. The pure helpers at the top are exported for the tests and the
 // demo page (public/arcade/match-demo.html), which doubles as the living spec.
 
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+import { effectLine } from './ball-effects.js';   // v5:clarity what each ball does to your shot, in one line
+
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
@@ -90,8 +93,9 @@ export function scoreName(strokes, par) {
   return `${d} OVER`;
 }
 // what is left to the hole: feet once it is a putt or a chip, else yards
-export const toGoText = (yd) => (yd == null ? '–' : yd < 30 ? `${Math.max(1, Math.round(yd * 3))} FT` : `${Math.round(yd)} YD`);
-export const ftText = (ft) => (ft == null ? '–' : ft < 1 ? `${Math.max(1, Math.round(ft * 12))} IN` : `${ft < 100 ? (Math.round(ft * 10) / 10).toFixed(1) : Math.round(ft)} FT`);
+// v5:units (metres in metric: public/units.mjs toGo / near)
+export const toGoText = (yd) => (yd == null ? '–' : U.toGo(yd, { up: true }));
+export const ftText = (ft) => (ft == null ? '–' : U.near(ft, { up: true, fine: true }));
 export function initialsOf(name) {
   const words = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '?';
@@ -183,7 +187,7 @@ export function shotNeed(m, p) {
     const st = m.stage || {};
     // a rocket hole: everybody's tee shot is a free ball, already loaded
     const yd = p.teeYd || st.lengthYd;   // v3:modes a forward tee (a handicap) has its own yardage
-    const len = fog ? '???' : yd ? `${Math.round(yd)} YD` : '';
+    const len = fog ? '???' : yd ? U.yards(yd, { up: true }) : '';   // v5:units
     if (st.freeBall && m.phase === 'play') return { text: `${ballWord(st.freeBall)} LOADED${len ? ` · ${len}` : ''}`, tone: 'rocket' };
     return { text: [p.teeYd ? 'FORWARD TEE' : 'TEE SHOT', len, par ? `PAR ${par}` : ''].filter(Boolean).join(' · '), tone: 'info' };
   }
@@ -214,7 +218,7 @@ export function windView(wind) {
   const n = (v) => typeof v === 'number' && Number.isFinite(v);
   if (!n(wind.mph)) {
     if (!n(wind.min) || !n(wind.max)) return null;
-    return { known: false, tone: 'pending', num: wind.min === wind.max ? String(wind.min) : `${wind.min}–${wind.max}`, arrowDeg: null, lines: ['ROLLING THE WIND'], text: wind.label || '' };
+    return { known: false, tone: 'pending', num: wind.min === wind.max ? String(U.mph(wind.min)) : `${U.mph(wind.min)}–${U.mph(wind.max)}`, arrowDeg: null, lines: ['ROLLING THE WIND'], text: U.text(wind.label || '') };   // v5:units
   }
   const mph = Math.max(0, Math.round(wind.mph));
   const tone = ['calm', 'moderate', 'strong'].includes(wind.strength) ? wind.strength : mph <= 5 ? 'calm' : mph <= 12 ? 'moderate' : 'strong';
@@ -222,7 +226,8 @@ export function windView(wind) {
     wind.cross === 'R' ? 'LEFT TO RIGHT' : wind.cross === 'L' ? 'RIGHT TO LEFT' : '',
     wind.along === 'tail' ? 'HELPING' : wind.along === 'head' ? 'HURTING' : '',
   ].filter(Boolean);
-  return { known: true, tone, num: String(mph), arrowDeg: mph >= 1 && n(wind.relDeg) ? wind.relDeg : null, lines, text: wind.label || `${mph} MPH` };
+  const num = String(U.isMetric() ? U.mph(Math.max(0, wind.mph)) : mph);   // v5:units the number shown (the tone and the words stay on mph)
+  return { known: true, tone, num, arrowDeg: mph >= 1 && n(wind.relDeg) ? wind.relDeg : null, lines, text: U.text(wind.label) || `${num} ${U.mphWord(true)}` };
 }
 
 // v2:menu The match menu (the pause panel): what it offers for this state. RESUME, UNDO LAST
@@ -239,7 +244,7 @@ export function menuItems(m, game = null, { shell = false } = {}) {   // v2:shel
   const round = m.phase === 'tiebreak';
   const d = game && game.canDrop && game.drop && m.phase === 'play' && m.currentPlayerId ? game.drop : null;
   const up = d ? playerOf(m, m.currentPlayerId) : null;
-  const yd = d && Number.isFinite(d.distToPinYd) ? ` · ${Math.round(d.distToPinYd)} YD OUT` : '';
+  const yd = d && Number.isFinite(d.distToPinYd) ? ` · ${U.yards(d.distToPinYd, { up: true })} OUT` : '';   // v5:units
   const drop = !d ? [] : [d.free
     ? { id: 'drop', label: 'FREE DROP', sub: `${up ? `${shout(up.name)}: ` : ''}STUCK? BACK ON THE LINE · NO PENALTY${yd}`, on: true, ask: null }
     : { id: 'drop', label: 'DROP ON THE LINE', sub: `${up ? `${shout(up.name)}: ` : ''}BACK ON THE FAIRWAY · +1 STROKE`, on: true,
@@ -358,7 +363,7 @@ export function ballInfo(id, catalogue) {
   const name = c.name || String(id).replace(/[-_]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
   // the catalogue's colour is the trail's: a number (0xff5b5f) or already a CSS colour
   const color = typeof c.color === 'number' ? `#${(c.color & 0xffffff).toString(16).padStart(6, '0')}` : c.color;
-  return { id, name, emoji: c.emoji || '', rarity: c.rarity || 'common', kind: c.kind || 'ball', color: color || RARITY_COLOR[c.rarity] || '#ffd21f' };
+  return { id, name, emoji: c.emoji || '', rarity: c.rarity || 'common', kind: c.kind || 'ball', color: color || RARITY_COLOR[c.rarity] || '#ffd21f', effect: effectLine(c.id != null ? c : id) /* v5:clarity */ };
 }
 
 // ---------------------------------------------------------------- little pieces of markup
@@ -380,7 +385,7 @@ const profileChip = (pr) => {
 };
 const pips = (won, target, cls = '') => (target > 1
   ? `<span class="mt-pips ${cls}" aria-label="${won} of ${target}">${Array.from({ length: target }, (_, i) => `<i class="${i < won ? 'on' : ''}"></i>`).join('')}</span>` : '');
-const stageFacts = (st) => [st.par ? `PAR ${st.par}` : '', st.lengthYd ? `${Math.round(st.lengthYd)} YD` : ''].filter(Boolean).join(' · ');
+const stageFacts = (st) => [st.par ? `PAR ${st.par}` : '', st.lengthYd ? U.yards(st.lengthYd, { up: true }) : ''].filter(Boolean).join(' · ');   // v5:units
 const themeStyle = (st) => { const t = themeOf(st); return `--ta:${t.a};--tb:${t.b};--tg:${t.glow}`; };
 // v2:wind the wind arrow: drawn pointing up the screen (toward the pin), turned by arrowDeg
 const windArrow = (deg) => (deg == null ? '<i class="mt-wind-dot" aria-hidden="true"></i>'
@@ -389,7 +394,7 @@ const windKey = (v) => (v ? `${v.known ? 1 : 0}|${v.num}|${v.arrowDeg}|${v.lines
 // the inside of the intro's WIND chip: the dial (a pin at the top: that way is the hole), the speed, the read
 const windInner = (v, pop = false) => `
   <span class="mt-wind-dial ${pop ? 'mt-wind-swing' : ''}" aria-hidden="true"><i class="mt-wind-pin"></i>${v.known ? windArrow(v.arrowDeg) : '<b class="mt-wind-q">?</b>'}</span>
-  <span class="mt-wind-c"><span class="mt-wind-n ${pop ? 'mt-wind-pop' : ''}"><b>${esc(v.num)}</b><em>MPH</em></span>
+  <span class="mt-wind-c"><span class="mt-wind-n ${pop ? 'mt-wind-pop' : ''}"><b>${esc(v.num)}</b><em>${U.mphWord(true)}</em></span>
   <span class="mt-wind-l">${v.lines.map((l) => `<b>${esc(l)}</b>`).join('')}</span></span>`;
 const windChip = (wind) => {
   const v = windView(wind);
@@ -399,7 +404,7 @@ const windChip = (wind) => {
 // the header's small, persistent wind badge: the arrow and the speed
 const windBadge = (wind) => {
   const v = windView(wind);
-  return v && v.known ? `<span class="mt-mid-wind mt-wind-${v.tone}" title="Wind: ${esc(v.text)}">${windArrow(v.arrowDeg)}<b>${esc(v.num)}</b><em>MPH</em></span>` : '';
+  return v && v.known ? `<span class="mt-mid-wind mt-wind-${v.tone}" title="Wind: ${esc(v.text)}">${windArrow(v.arrowDeg)}<b>${esc(v.num)}</b><em>${U.mphWord(true)}</em></span>` : '';
 };
 
 // ---------------------------------------------------------------- confetti (a canvas, bounded bursts)
@@ -479,6 +484,12 @@ async function defaultFetchJson(url, init) {
 
 // ---------------------------------------------------------------- the UI
 
+export const BOT_TURN_BANNER_MS = 1500;   // v6:golfer how long the turn banner of a seat the game plays stays up (v6.2: 1.3 s was gone before it was read)
+// v6:golfer v6.2 after a shot, the banner of a seat the game plays comes this soon (a player's
+// waits 1.7 s): it is a strip at the top, clear of the shot's own callout, and it rides the
+// camera's glide to the rival's ball instead of standing over the figure once it is there
+export const BOT_TURN_DELAY_MS = 900;
+
 export class MatchUI {
   // hud: the element to build in (the app's #hud)
   // fetchJson(url, init?) -> the parsed JSON body (null / {ok: false, error} on failure)
@@ -505,6 +516,13 @@ export class MatchUI {
     this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this._mem = {};           // what this match has already shown (intro keys, result keys ...)
     this._lastSeq = 0;
+    // v5:units switched while a match or the lobby is up: the header, the ticker and the lobby are written again (a full-bleed screen keeps its text until its next draw)
+    U.onUnits(() => {
+      try {
+        if (this.lobbyOpen && !this.match) this._renderLobby();
+        else if (this.match && (this.match.phase === 'play' || this.match.phase === 'tiebreak') && this.header && !this.header.classList.contains('hidden')) { this._renderHeader(this.match); this._renderTicker(this.match); }
+      } catch (_) { /* the next state draws it */ }
+    });
     this._screenKind = null;
     this._steps = [];
     this._stepTimers = new Set();
@@ -883,7 +901,7 @@ export class MatchUI {
       </div>`;
     this._show('vs', `
       ${bgHalves()}
-      <div class="mt-vs-format"><b>${esc(m.formatLabel ? String(m.formatLabel).toUpperCase() : f.label)}</b><span>${f.target > 1 ? `FIRST TO ${m.target || f.target}` : 'ONE HOLE. WINNER TAKES IT.'}</span>${m.stakes ? `<span class="mt-pot">POT ${fmt(m.stakes.pot)}</span>` : ''}</div>
+      <div class="mt-vs-format"><b>${esc(m.formatLabel ? String(m.formatLabel).toUpperCase() : f.label)}</b><span>${(m.target || f.target) > 1 /* v6.2 a rival boss's best of five is no format of this list: it said BEST OF 5 · ONE HOLE. WINNER TAKES IT. */ ? `FIRST TO ${m.target || f.target}` : 'ONE HOLE. WINNER TAKES IT.'}</span>${m.stakes ? `<span class="mt-pot">POT ${fmt(m.stakes.pot)}</span>` : ''}</div>
       ${side(a, 1)}
       ${side(b, 2)}
       <div class="mt-vs-badge" aria-hidden="true"><span class="mt-x">VS</span></div>
@@ -928,12 +946,12 @@ export class MatchUI {
       <div class="mt-stage-main">
         <span class="mt-stage-kicker">HOLE ${n}</span>
         ${big(String(st.name || '').toUpperCase(), 'mt-stage-name')}
-        <div class="mt-stage-facts">${st.par ? `<b>PAR ${esc(st.par)}</b>` : ''}${st.lengthYd ? `<b>${Math.round(st.lengthYd)} YD</b>` : ''}${diff}</div>
-        ${st.blurb ? `<p class="mt-stage-blurb">${esc(st.blurb)}</p>` : ''}
+        <div class="mt-stage-facts">${st.par ? `<b>PAR ${esc(st.par)}</b>` : ''}${st.lengthYd ? `<b>${U.yards(st.lengthYd, { up: true })}</b>` : ''}${diff}</div>
+        ${st.blurb ? `<p class="mt-stage-blurb">${esc(U.text(st.blurb))}</p>` : ''}
         ${routes.length ? `<div class="mt-routes">${routes.map((r, i) => `<span class="mt-route mt-route-${r.id}" style="--d:${(0.95 + i * 0.13).toFixed(2)}s"><b>${r.label}</b><em>${esc(r.name)}</em></span>`).join('')}</div>` : ''}
         <div class="mt-gadgets" data-stage="${esc(st.id || '')}">${this._gadgetChips(st.id) /* v3:gadgets */}</div>
       </div>
-      ${free ? `<div class="mt-rocket" style="--c:${esc(free.color)}"><i aria-hidden="true">${esc(free.emoji || '🚀')}</i>${big(`${ballWord(free.id)} HOLE`, 'mt-rocket-t')}<span>FREE ${esc(ballWord(free.id))} BALL ON THE TEE</span></div>` : ''}
+      ${free ? `<div class="mt-rocket" style="--c:${esc(free.color)}"><i aria-hidden="true">${esc(free.emoji || '🚀')}</i>${big(`${ballWord(free.id)} HOLE`, 'mt-rocket-t')}<span>FREE ${esc(ballWord(free.id))} BALL ON THE TEE</span>${free.effect ? `<span>${esc(free.effect)}</span>` : '' /* v5:clarity what it does to the tee shot */}</div>` : ''}
       ${windChip(st.wind || tourEntry.wind) /* v2:wind */}
       <div class="mt-stage-foot">
         <div class="mt-series">
@@ -1019,13 +1037,19 @@ export class MatchUI {
     this._mem.turnKey = turnKey;
     const need = shotNeed(m, up);
     const slot = slotOf(m, up.id);
+    // v6:golfer a seat the game plays: its banner is short and is gone before it swings (the
+    // page says when: _turnBannerGone, which a RivalUI uses to let the rival's turn begin), and
+    // nobody is told "you're up"
+    const bot = !!up.rival;
+    if (bot && delay > BOT_TURN_DELAY_MS) delay = BOT_TURN_DELAY_MS;   // v6.2 (it rides the glide to its ball)
     this._flash({
-      turn: true, kicker: `PLAYER ${slot}`, text: need.stake ? `${shout(up.name)}'S UP` : `${shout(up.name)}, YOU'RE UP` /* v2:stake */, sub: need.text, tone: `p${slot}`, need: need.tone, delay, ms: need.tone === 'must' || need.stake ? 3000 : 2500,
+      turn: true, kicker: `PLAYER ${slot}`, text: need.stake || bot ? `${shout(up.name)}'S UP` : `${shout(up.name)}, YOU'RE UP` /* v2:stake */, sub: need.text, tone: `p${slot}`, need: need.tone, delay, ms: bot ? BOT_TURN_BANNER_MS : need.tone === 'must' || need.stake ? 3000 : 2500, small: bot,
+      onHide: () => { if (typeof this._turnBannerGone === 'function') this._turnBannerGone(m, up); },
       onShow: () => {
         // v2:stake to win or to tie: one heartbeat, then the name and what it is for
         if (need.stake) { this._moment({ impact: 'heartbeat-hit', say: [voiceName(m, up), need.stake.voice], priority: 2 }); if (need.stake.for === 'tie') this._shake(this.banner); return; }
         const must = need.tone === 'must' && m.phase === 'play';
-        this._moment({ impact: must ? 'heartbeat-hit' : 'turn-chime', say: [voiceName(m, up), must ? 'm-must-hole' : 'm-youre-up'] });
+        this._moment({ impact: must ? 'heartbeat-hit' : 'turn-chime', say: bot && !must ? null : [voiceName(m, up), must ? 'm-must-hole' : 'm-youre-up'] });
         if (need.tone === 'must') this._shake(this.banner);
       },
     });
@@ -1135,8 +1159,8 @@ export class MatchUI {
     const log = m.log || [];
     if (!log.length) { this.ticker.classList.add('hidden'); return; }
     const lastLine = log[log.length - 1];
-    const text = typeof lastLine === 'string' ? lastLine : lastLine.text;
-    const key = `${log.length}|${typeof lastLine === 'string' ? lastLine : lastLine.t}`;
+    const text = U.text(typeof lastLine === 'string' ? lastLine : lastLine.text);   // v5:units
+    const key = `${log.length}|${typeof lastLine === 'string' ? lastLine : lastLine.t}|${U.getUnits()}`;
     this.ticker.classList.remove('hidden');
     if (key === this._mem.logKey) return;
     this._mem.logKey = key;
@@ -1168,7 +1192,7 @@ export class MatchUI {
     this._bannerBusy = true;
     const showIt = () => {
       const el = this.banner;
-      el.className = `mt-banner mt-b-${it.tone || 'gold'} ${it.turn ? 'mt-b-turn' : 'mt-b-flash'} ${it.need ? `mt-need-${it.need}` : ''}`;
+      el.className = `mt-banner mt-b-${it.tone || 'gold'} ${it.turn ? 'mt-b-turn' : 'mt-b-flash'} ${it.need ? `mt-need-${it.need}` : ''} ${it.small ? 'mt-b-small' : ''}`;
       el.innerHTML = `<div class="mt-b-band"><i class="mt-b-bg"></i>
         ${it.kicker ? `<span class="mt-b-kicker">${esc(it.kicker)}</span>` : ''}
         ${big(it.text, 'mt-b-text')}
@@ -1177,6 +1201,7 @@ export class MatchUI {
       const ms = this.reduced ? Math.min(it.ms || 2200, 1800) : (it.ms || 2200);
       this._bannerTimer = setTimeout(() => {
         el.classList.add('mt-b-out');
+        try { it.onHide && it.onHide(); } catch (_) { /* a banner never breaks the match */ }   // v6:golfer it is on its way out
         this._bannerTimer = setTimeout(() => this._pumpBanner(), this.reduced ? 0 : 260);
       }, ms);
     };
@@ -1254,7 +1279,7 @@ export class MatchUI {
     const ns = m.nextStage;
     const sd = v.kind === 'tied' || (ns && ns.kind === 'tiebreak');
     const next = sd
-      ? `<div class="mt-next mt-next-sd"><span>NEXT</span><b>SUDDEN DEATH</b><em>${ns && ns.name ? esc([String(ns.name).toUpperCase(), ns.lengthYd ? `${Math.round(ns.lengthYd)} YD` : ''].filter(Boolean).join(' · ')) : 'CLOSEST TO THE PIN'}</em></div>`
+      ? `<div class="mt-next mt-next-sd"><span>NEXT</span><b>SUDDEN DEATH</b><em>${ns && ns.name ? esc([String(ns.name).toUpperCase(), ns.lengthYd ? U.yards(ns.lengthYd, { up: true }) : ''].filter(Boolean).join(' · ')) : 'CLOSEST TO THE PIN'}</em></div>`
       : ns ? `<div class="mt-next" style="${themeStyle(ns)}">${silhouette(ns.theme)}<span>NEXT · HOLE ${(m.holeResults || []).length + 1}${ns.freeBall ? ` · ${esc(ballWord(ns.freeBall))} HOLE` : ''}</span><b>${esc(String(ns.name || '').toUpperCase())}</b><em>${esc(stageFacts(ns))}</em></div>`
         : '';
     const mp = m.matchPoint ? `<span class="mt-tag mt-tag-hot">MATCH POINT${m.matchPoint !== 'both' && playerOf(m, m.matchPoint) ? `: ${esc(shout(playerOf(m, m.matchPoint).name))}` : ''}</span>` : '';
@@ -1392,7 +1417,7 @@ export class MatchUI {
             : lv.how ? (series ? `HOLE ${lastR.holeNumber}: ${lv.how}` : lv.how) : '';
     const awards = (m.awards || []).slice(0, 5).map((x, i) => {   // v3:modes each row carries data-award (its id): the SHOT OF THE MATCH replay finds its own
       const p = playerOf(m, x.playerId);
-      const [val, ...more] = String(x.value ?? '').split(' · ');
+      const [val, ...more] = U.text(String(x.value ?? '')).split(' · ');   // v5:units
       return `<div class="mt-award ${p ? `mt-p${slotOf(m, p.id)}` : ''}" data-award="${esc(x.id || '')}" style="--d:${(1.5 + i * 0.22).toFixed(2)}s">
         <span class="mt-award-l">${esc([String(x.label || x.id || ''), ...more].join(' · ').toUpperCase())}</span>
         <b class="mt-award-p">${p ? esc(shout(p.name)) : ''}</b>
@@ -1408,7 +1433,7 @@ export class MatchUI {
       </div>
       ${chest.length ? `<div class="mt-chest" style="--d:3.3s">
         <div class="mt-chest-box" aria-hidden="true"><i class="mt-chest-lid"></i><i class="mt-chest-base"></i><i class="mt-chest-glow"></i></div>
-        <div class="mt-chest-balls">${chest.map((c, i) => `<div class="mt-ball mt-r-${esc(c.rarity)}" style="--c:${esc(c.color)};--d:${(3.95 + i * 0.22).toFixed(2)}s"><i class="mt-ball-orb">${esc(c.emoji)}</i><b>${esc(c.name.toUpperCase())}</b><span>${c.kind === 'trick' ? 'TRICK' : esc(String(c.rarity).toUpperCase())}</span></div>`).join('')}</div>
+        <div class="mt-chest-balls">${chest.map((c, i) => `<div class="mt-ball mt-r-${esc(c.rarity)}" style="--c:${esc(c.color)};--d:${(3.95 + i * 0.22).toFixed(2)}s"><i class="mt-ball-orb">${esc(c.emoji)}</i><b>${esc(c.name.toUpperCase())}</b><span>${c.kind === 'trick' ? 'TRICK' : esc(String(c.rarity).toUpperCase())}</span>${c.effect ? `<em>${esc(c.effect)}</em>` : '' /* v5:clarity what the ball does */}</div>`).join('')}</div>
       </div>` : ''}`;
     this._show('winner', `
       <div class="mt-bg mt-win-bg mt-win-${ws}" aria-hidden="true"><i class="mt-rays"></i><i class="mt-win-slab"></i><i class="mt-dots"></i></div>
@@ -1460,11 +1485,24 @@ export class MatchUI {
         if (mm.tour !== undefined) this.tour = mm.tour;
         if (Array.isArray(mm.tiers) && mm.tiers.length) this.tiers = mm.tiers;
         if (mm.profiles) this.profiles = mm.profiles;
+        this._serverHelp = mm.help || null;   // v5:rival the help each player last played with (kept with the player on the server)
       }
       if (a && Array.isArray(a.powerups)) this.catalogue = a.powerups;
       if (d && Array.isArray(d.players)) this.setPlayers(d.players);
       else if (this.lobbyOpen) this._renderLobby();
+      // v5:rival (once the roster is in: a subclass with lobbies of its own spreads it to them)
+      if (this._serverHelp && typeof this._savedHelp === 'function') { this._savedHelp(this._serverHelp); if (this.lobbyOpen) this._renderLobby(); }
     } catch (_) { /* the roster we have */ }
+  }
+  // v5:rival The help each player last played with, from the server ({ playerId: level }): the lobby starts from it.
+  _savedHelp(h) {
+    if (!h || typeof h !== 'object' || !this.pick) return;
+    this.pick.help = { ...(this.pick.help || {}) };
+    for (const p of this.players || []) { const v = Math.max(0, Math.min(3, +h[p.id] || 0)); if (v) this.pick.help[p.id] = v; else delete this.pick.help[p.id]; }
+  }
+  // v5:rival ... and a change in a lobby is kept there at once (POST /api/rival/help; a build without the rivals has no such route: ignored)
+  _keepHelp(playerId, level) {
+    try { Promise.resolve(this.fetchJson('/api/rival/help', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ playerId, level: +level || 0 }) })).catch(() => {}); } catch (_) { /* a preference only */ }
   }
   closeLobby() {
     if (!this.lobbyUi.open) return;
@@ -1534,7 +1572,7 @@ export class MatchUI {
     const arr = ui.arrive || '';
     ui.arrive = null;
     const scard = (s, { ro = false, n = null } = {}) => `<button type="button" class="mt-scard ${!ro && pk.stage === s.id ? `on ${arr === 'stage' ? 'mt-arrive' : ''}` : ''} ${ro ? 'mt-ro' : ''}" ${ro ? 'tabindex="-1"' : `data-stage="${esc(s.id)}"`} style="${themeStyle(s)}">
-        ${silhouette(s.theme)}${n ? `<i class="mt-scard-n">${n}</i>` : ''}${s.par ? `<span class="mt-scard-par">PAR ${esc(s.par)}</span>` : ''}${s.freeBall ? `<i class="mt-scard-free">${esc(ballWord(s.freeBall))} HOLE</i>` : ''}<b data-w="${Math.max(5, ...String(s.name || s.id).split(/\s+/).map((w) => w.length))}">${esc(String(s.name || s.id).toUpperCase())}</b><span>${s.lengthYd ? `${Math.round(s.lengthYd)} YD` : ''}</span></button>`;
+        ${silhouette(s.theme)}${n ? `<i class="mt-scard-n">${n}</i>` : ''}${s.par ? `<span class="mt-scard-par">PAR ${esc(s.par)}</span>` : ''}${s.freeBall ? `<i class="mt-scard-free">${esc(ballWord(s.freeBall))} HOLE</i>` : ''}<b data-w="${Math.max(5, ...String(s.name || s.id).split(/\s+/).map((w) => w.length))}">${esc(String(s.name || s.id).toUpperCase())}</b><span>${s.lengthYd ? U.yards(s.lengthYd, { up: true }) : ''}</span></button>`;
     const wordN = Math.max(6, ...stages.flatMap((s) => String(s.name || s.id).split(' ').map((w) => w.length)));   // one type size for every card
     let stageRow;
     if (!stages.length) {
@@ -1586,6 +1624,7 @@ export class MatchUI {
       </div>
       ${this.active ? this._lobbyLive() : '' /* v2:menu a match is in play: RESUME or QUIT, instead of a START that cannot start */}
       ${this.players.length < 2 ? `<button type="button" class="mt-btn mt-quick2" data-mt="quick-two">ONE TAP: PLAYER 1 VS PLAYER 2</button>` : ''}
+      ${typeof this.openRivalLobby === 'function' && !this.active ? '<button type="button" class="mt-btn mt-quick2 rv-one" data-rv="open">1 PLAYER: PLAY THE RIVALS</button>' : '' /* v5:rival the way to the ladder for a player on their own */}
       <div class="mt-fcards">${FORMATS.map(fcard).join('')}</div>
       ${stageRow}
       <footer class="mt-lobby-foot">
@@ -1602,7 +1641,7 @@ export class MatchUI {
         <div class="mt-opt" title="How much the game helps a putt. ASSISTED: a decent putt drops, a poor one is a miss. EASY: more of them drop. REAL: your own stroke at the real cup."><span>PUTTING</span>${seg('putting', [['easy', 'EASY'], ['assist', 'ASSISTED'], ['off', 'REAL']])}</div>
         <div class="mt-opt"><span>STAKES</span>${seg('stakes', [['', 'FRIENDLY'], ...this.tiers.map((t) => [t.id, `${String(t.label || t.id).toUpperCase()} ${fmt(t.entryFee)}`])])}</div>
         <div class="mt-opt-pair">${helpRow(a)}${helpRow(b) /* v3:modes HELP for each of the two players, side by side */}</div>
-        <p class="mt-help-note">HELP IS A HANDICAP FOR ONE PLAYER. 1: EASY PUTTING AND ONE MORE POWER-UP. 2: ALSO A FORWARD TEE, 20% CLOSER. 3: TWO MORE POWER-UPS AND A TEE 35% CLOSER.</p>
+        <p class="mt-help-note">HELP IS A HANDICAP FOR ONE PLAYER. 1: EASY PUTTING AND ONE MORE POWER-UP. 2: ALSO A FORWARD TEE, 20% CLOSER. 3: TWO MORE POWER-UPS AND A TEE 35% CLOSER. EVERY LEVEL ALSO HELPS THE SWING: A SLOW BALL GOES FARTHER (UP TO +20, +35, +50%) AND A TOPPED ONE GETS UP, BOTH FADING OUT NEAR THE PIN; EVERY SHOT BUT A PUTT STARTS STRAIGHTER. THE SHOT CARD SHOWS YOUR REAL NUMBERS.</p>
       </aside>`;
     const keepScroll = this.screen.querySelector('.mt-scards')?.scrollLeft || 0;
     this._show('lobby', html);
@@ -1829,7 +1868,7 @@ export class MatchUI {
     this._stray = { matchId: m.id, playerId: e.playerId, timer: setTimeout(() => this._strayHide(), ms) };
     this.strayEl.className = 'mt-stray';
     this.strayEl.innerHTML = `<div class="mt-stray-card" role="alertdialog" aria-label="Stray ball?" style="--ms:${ms}ms">
-      <span class="mt-stray-k">${e.speedMph != null ? `${Math.round(e.speedMph)} MPH · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S SHOT</span>
+      <span class="mt-stray-k">${e.speedMph != null ? `${U.speed(e.speedMph, { up: true })} · ` : ''}THAT COUNTED AS ${esc(p ? shout(p.name) : 'A')}'S SHOT</span>
       <span class="mt-x mt-stray-t">STRAY BALL?</span>
       <div class="mt-stray-row">
         <button type="button" class="mt-menu-b mt-stray-undo" data-mt="stray-undo"><i>U</i><b>UNDO</b></button>
@@ -1930,7 +1969,7 @@ export class MatchUI {
         const k = ob.dataset.opt, v = ob.dataset.val;
         this._cue((v === 'false' || v === 'off' || v === '' || v == null) && k !== 'putting' ? 'toggle-off' : 'toggle-on');   // v2:voice
         this.lobbyUi.arrive = `opt-${k}`;
-        if (k.startsWith('help:')) { this.pick.help = { ...(this.pick.help || {}) }; if (+v) this.pick.help[k.slice(5)] = +v; else delete this.pick.help[k.slice(5)]; }   // v3:modes
+        if (k.startsWith('help:')) { this.pick.help = { ...(this.pick.help || {}) }; if (+v) this.pick.help[k.slice(5)] = +v; else delete this.pick.help[k.slice(5)]; this._keepHelp(k.slice(5), v); /* v5:rival */ }   // v3:modes
         else this.pick[k] = k === 'hazardLosesHole' ? v === 'true' : k === 'stakes' ? (v || null) : v;
         this._savePick(); this._renderLobby(); return;
       }

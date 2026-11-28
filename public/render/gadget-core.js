@@ -7,6 +7,8 @@
 // y north, z up, headings compass degrees (0 north, 90 east). Every contact of a shot is a
 // { type: 'gadget', id, kind, t, x, y, z, effect } in shot.sim.events, in playback time.
 
+import * as U from '../units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
 const RAD = Math.PI / 180;
 
 // How each kind reads: its name on the HUD, a two-colour scheme (CSS hex) and the glyph of
@@ -290,7 +292,7 @@ export function gadgetSummary(gadgets) {
     let key = g.kind, label = look.label, note = '';
     if (g.kind === 'breakable') {
       label = BREAK_NAMES[g.style] || look.label;
-      note = Number.isFinite(g.breakMph) ? `${Math.round(g.breakMph)} mph` : '';
+      note = Number.isFinite(g.breakMph) ? U.speed(g.breakMph) : '';   // v5:units
       key = `breakable:${g.style || 'wall'}:${note}`;
     } else if (g.kind === 'zone') { note = `x${g.mult === 3 ? 3 : 2}`; key = `zone:${note}`; }
     else if (g.kind === 'warp') { label = g.style === 'cannon' ? 'Cannon' : 'Warp pipe'; key = `warp:${g.style || 'pipe'}`; }

@@ -4,6 +4,8 @@
 // course's surfaces belong to the hole being played; and an aim in yards off the pin.
 // Shared by the overhead map (aim-map.js), the lineup (lineup.js) and the 3D view
 // (render/lineup-fx.js); pure, so Node tests it.
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
+
 const YD = 0.9144;
 const DEG = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -95,7 +97,7 @@ function raySpans(poly, ball, fx, fy) {
 }
 
 // "150–170", or "400+" for water that runs on past the end of what was measured
-export const hazardText = (hz) => (hz.open ? `${Math.round(hz.frontYd)}+` : `${Math.round(hz.frontYd)}–${Math.round(hz.backYd)}`);
+export const hazardText = (hz) => (hz.open ? `${Math.round(U.yd(hz.frontYd))}+` : `${Math.round(U.yd(hz.frontYd))}–${Math.round(U.yd(hz.backYd))}`);   // v5:units
 
 // Bunkers and water near the line of play (compass heading aimDeg from the ball), each
 // with its front and back in yards along the line, and those points: the course's own
@@ -328,5 +330,5 @@ export function aimWords(offsetDeg, distYd) {
   const yd = Math.round(Math.abs(Math.tan((offsetDeg || 0) * Math.PI / 180) * (distYd || 0)));
   if (!yd) return { yd: 0, side: '', text: 'On the pin' };
   const side = offsetDeg > 0 ? 'R' : 'L';
-  return { yd, side, text: `${yd} yd ${side}` };
+  return { yd, side, text: `${U.yd(yd)} ${U.ydWord()} ${side}` };   // v5:units (yd itself stays yards)
 }

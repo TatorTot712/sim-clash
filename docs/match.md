@@ -243,8 +243,12 @@ Every hole has its own wind, rolled fresh each time it is played. `lib/arcade-wi
 - **Applying it** (`server.js`, marked `v2:wind`). `createStageWind({ game })` is the bay's
   keeper. `rollStageWind()` looks at the course in the bay: an **arcade stage** (a course
   whose `arcade` block names a `theme`) gets a fresh roll put on `game.conditions` (that
-  wind, steady, no gusts, in standard air), and the day's own conditions are held aside; any
-  other course gets the day's conditions back. It is called when a course is committed (a
+  wind, steady, no gusts, in standard air), and the day's own conditions are held aside.
+  v6: with the arcade on, every hole of **any other course** gets a roll of its own the same
+  way (`createStageWind({ everyCourse })`, `holeRange`): a hole of the three-hole Arcade
+  Classics from the range of the stage it is (the tour manifest's `wind`), a real course
+  from the day's wind 3 mph either side, with the rest of the day's conditions (air, ground)
+  kept. With the arcade off, such a course gets the day's conditions back. It is called when a course is committed (a
   match stage, an arena, a course loaded by hand), for a match hole played on the course
   already loaded, on `POST /api/reset`, on `POST /api/next-hole` and when a match is
   dropped. So one roll per hole, on the game itself: every shot of both players, the HUD's
@@ -255,8 +259,8 @@ Every hole has its own wind, rolled fresh each time it is played. `lib/arcade-wi
   while the very first stage loads) is the **range only**, because the roll happens with the
   course: `{ mph: null, min, max, label: '6 TO 16 MPH', ... }` when the tour manifest entry
   has `wind` or `conditions`, else `null`. A match on the loaded course (`'current'`) on a
-  real course rolls nothing: `stage.wind` is the day's wind read against that hole
-  (`rolled: false`). The same-hole shootout keeps the wind of the hole it settles.
+  real course rolls its hole too (v6, the arcade on): `stage.wind` is that roll, round the
+  day's wind. The same-hole shootout keeps the wind of the hole it settles.
 - **Putting the day back.** The day's conditions are never changed by a roll and
   `conditions.json` never holds one (a change made by hand during a rolled wind is kept as
   the day's, without the rolled wind). When a match is dropped the bay is in solo play

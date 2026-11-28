@@ -11,7 +11,7 @@ const net = require('node:net');
 const http = require('node:http');
 const path = require('node:path');
 const { OpenConnectServer } = require('../lib/openconnect');
-const { createConnectHub, diagnose, checkShot, shotView, programName, programRunning, guideChecks } = require('../lib/connect');
+const { createConnectHub, diagnose, novaCause, checkShot, shotView, programName, programRunning, guideChecks } = require('../lib/connect');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const quiet = { log() {}, warn() {}, error() {} };
@@ -43,6 +43,9 @@ async function rig(t, opts = {}) {
     foresight: opts.foresight || (() => null),
     holder: opts.holder || (async () => null),
     programs: opts.programs || (async () => null), programsMs: opts.programsMs ?? 20,
+    // v4:nova discovery is the test's own function and the timings are short: no rig searches the real network
+    nova: { browse: opts.browse || (() => { throw new Error('this rig was given no discovery'); }), loopback: true, settleMs: 20, backoffMs: [30, 30, 60], notFoundMs: 80, connectTimeoutMs: 400, steadyMs: 40, ...(opts.nova || {}) },
+    onLink: opts.onLink || (() => {}),
   });
   const web = http.createServer((req, res) => { hub.handle(req, res, new URL(req.url, 'http://x')); });
   await new Promise((resolve) => web.listen(0, '127.0.0.1', resolve));
@@ -286,4 +289,305 @@ test('the status carries a guided device\'s ticks, and looks at the running prog
   await r.post('/api/connect/device', { id: 'garmin-r10' });
   st = await r.get('/api/connect/status?guide=1');
   assert.equal(st.guide, null, 'a launch monitor without a guide has none');
+});
+
+// ---- v4:nova the 'nova' route: the game finds an Open Launch NOVA and connects out to it
+// (lib/nova.js). The NOVA here is a stand-in written from Open Launch's developer guide
+// (test/helpers/fake-nova.js) on this PC's loopback address; discovery is a function of the
+// test. No real NOVA was involved.
+
+const { fakeNova, fakeBrowse, service, shot: novaShot } = require('./helpers/fake-nova');
+const NOVA_ID = 'openlaunch-nova';
+
+test('nothing of the NOVA client runs for a launch monitor on another route, or before the hub starts', async (t) => {
+  const browse = fakeBrowse([]);
+  let dialled = 0;
+  const r = await rig(t, { browse, nova: { connect: () => { dialled++; throw new Error('no dialling in this test'); } } });
+  await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.equal(browse.calls.length, 0, 'the hub has not started: nothing searches');
+  assert.equal((await r.get('/api/connect/status')).nova, null);
+  await r.post('/api/connect/device', { id: null });
+  await r.hub.start();
+  for (const id of ['garmin-r10', 'foresight-gcquad', 'protee-vx', 'pitrac', 'other', 'none', null]) {
+    const st = await r.post('/api/connect/device', { id });
+    assert.equal(st.nova, null, `${id}: no NOVA status`);
+    const no = await r.post('/api/connect/nova', { manual: '127.0.0.1:2921' });
+    assert.equal(no.http, 400, `${id}: the NOVA's settings are not for this launch monitor`);
+    assert.equal(no.code, 'NOT_NOVA');
+  }
+  await sleep(60);
+  assert.equal(browse.calls.length, 0, 'no search was started');
+  assert.equal(dialled, 0, 'and nothing was dialled');
+
+  // the NOVA is chosen: the search starts; another choice: it stops
+  let st = await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.equal(st.device.route, 'nova');
+  assert.equal(st.device.tier, 'expected');
+  assert.equal(browse.live().length, 1);
+  assert.equal(st.nova.state, 'searching');
+  assert.equal(st.nova.untested, true);
+  st = await r.post('/api/connect/device', { id: 'garmin-r10' });
+  assert.equal(browse.live().length, 0, 'the choice changed: the search is stopped');
+  assert.equal(st.nova, null);
+  await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.equal(browse.live().length, 1);
+  r.hub.stop();
+  assert.equal(browse.live().length, 0, 'the hub stopping stops it too');
+});
+
+test('a NOVA\'s shot arrives where a connector\'s shot does: same event, same checks, tagged with its source', async (t) => {
+  const lm = await fakeNova(t);
+  const links = [];
+  const r = await rig(t, { browse: fakeBrowse([service(lm.port)]), onLink: (l) => links.push(l) });
+  const shots = [], ignored = [], duplicates = [];
+  r.oc.on('shot', (s) => shots.push(s));          // what server.js plays (oc.on('shot') there)
+  r.oc.on('ignored', (s) => ignored.push(s));
+  r.oc.on('duplicate', (s) => duplicates.push(s));
+  await r.hub.start();
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).listener.state === 'listening'));
+
+  // a connector's shot, the way it has always come in
+  const sock = await r.connector();
+  sock.write(novaShot(100));
+  assert.ok(await until(() => shots.length === 1));
+
+  // the same shot from a NOVA, which the game connects out to
+  let st = await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.equal(st.nova.state, 'searching');
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).nova.connected));
+  assert.deepEqual(links, [{ source: 'nova', connected: true }], 'the server is told the link is up');
+  lm.send(`${novaShot(1)}\n`);
+  assert.ok(await until(() => shots.length === 2));
+  const [byConnector, byNova] = shots;
+  assert.deepEqual({ ...byNova, source: undefined, shotNumber: 0 }, { ...byConnector, source: undefined, shotNumber: 0 }, 'the same event, field for field');
+  assert.equal(byNova.shotNumber, 1);
+  assert.equal(byConnector.source, undefined);
+  assert.equal(byNova.source, 'nova');
+  assert.deepEqual(byNova.ball, { Speed: 142.3, SpinAxis: -3.1, TotalSpin: 2850, HLA: 1.2, VLA: 13.4 });
+  assert.equal(byNova.device, 'OpenLaunch NOVA v1.0');
+  assert.equal(byNova.units, 'Yards');
+  assert.equal(byNova.club, null);
+
+  // however it is framed: two in one chunk, one split across chunks, one with no newline, garbage around one
+  lm.send(`${novaShot(2)}\n${novaShot(3)}\n`);
+  const four = novaShot(4);
+  lm.send(four.slice(0, 40));
+  await sleep(30);
+  lm.send(four.slice(40));
+  await sleep(30);
+  lm.send(`\u0000noise {{{\n${novaShot(5)}\n{"not":"a shot"}\n`);
+  assert.ok(await until(() => shots.length === 6));
+  assert.deepEqual(shots.slice(1).map((s) => s.shotNumber), [1, 2, 3, 4, 5]);
+  assert.ok(shots.slice(1).every((s) => s.source === 'nova'));
+
+  // the same checks as a connector's message: other spellings, numbers as text, a misread, a resend, unknown fields
+  lm.send(`${JSON.stringify({ deviceid: 'OpenLaunch NOVA v1.0', shotnumber: 6, balldata: { speed: '99.5', vla: '21', hla: 0, totalspin: 6100 }, shotdataoptions: { containsballdata: true }, Extra: { deep: [1, 2, 3] }, __proto__: null })}\n`);
+  assert.ok(await until(() => shots.length === 7));
+  assert.equal(shots[6].ball.Speed, 99.5, 'a number sent as text is a number');
+  assert.equal(shots[6].ball.VLA, 21);
+  lm.send(`${novaShot(7, { Speed: 0 })}\n`);
+  assert.ok(await until(() => ignored.length === 1), 'a "shot" with no speed is a misread: not played');
+  lm.send(`${novaShot(8)}\n${novaShot(8)}\n`);
+  assert.ok(await until(() => duplicates.length === 1), 'the same numbered shot twice is played once');
+  lm.send('[1, 2, 3]\n"text"\n{"BallData":"none"}\n{"ShotDataOptions":{"ContainsBallData":true}}\n{"BallData":{"Speed":"fast"}}\n');
+  await sleep(60);
+  assert.equal(shots.length, 8);
+  assert.equal(lm.received, 0, 'nothing was written back to the NOVA: not even the reply a connector gets');
+
+  // the status says where the shots come from
+  sock.destroy();
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).source === 'nova'));
+  st = await r.get('/api/connect/status');
+  assert.equal(st.connected, true);
+  assert.equal(st.state, 'ready', 'a NOVA sends no "ready": a shot from it is the proof');
+  assert.equal(st.lastShot.source, 'nova');
+  assert.equal(st.lastShot.speedMph, 142.3);
+  assert.equal(st.lastShot.check.ok, true);
+  assert.equal(st.nova.shots, 7);
+  assert.equal(st.cause, null);
+  assert.ok(r.events.some((e) => e.name === 'connect' && e.data.source === 'nova'), 'the page is told on its event stream');
+
+  // a shot with numbers no golf ball produces is called out, like a connector's
+  lm.send(`${novaShot(9, { Speed: 245 })}\n`);
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).lastShot.speedMph === 245));
+  assert.deepEqual((await r.get('/api/connect/status')).lastShot.check.issues.map((i) => i.id), ['speed-high']);
+});
+
+test('the hub\'s status follows the NOVA: searching, found, connected, dropped, back, and the guide\'s ticks', async (t) => {
+  const lm = await fakeNova(t);
+  const browse = fakeBrowse([]);
+  const links = [];
+  const r = await rig(t, { browse, onLink: (l) => links.push(l.connected) });
+  await r.hub.start();
+  let st = await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.equal(st.state, 'waiting');
+  assert.equal(st.connected, false);
+  assert.equal(st.cause.id, 'nova-searching');
+  assert.equal(st.cause.title, 'SEARCHING FOR YOUR NOVA...');
+  assert.deepEqual(st.guide.checks, [{ step: 0, ok: false }, { step: 1, ok: false }]);
+
+  // GSPro holding the Open Connect port is no business of this route
+  assert.notEqual(st.state, 'blocked');
+
+  // nothing answers for a while: say what to check, and keep searching
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).cause.id === 'nova-not-found'));
+  st = await r.get('/api/connect/status');
+  assert.equal(st.cause.title, 'NO NOVA FOUND YET');
+  assert.match(st.cause.help, /same network/);
+  assert.match(st.cause.help, /routers block discovery/);
+  assert.match(st.cause.help, /type the NOVA's address/);
+  assert.ok(await until(() => r.events.some((e) => e.name === 'connect' && e.data.cause && e.data.cause.id === 'nova-not-found')), 'broadcast when it turns, not only when asked');
+  assert.equal(browse.live().length, 1);
+
+  // the NOVA answers the search
+  browse.announce(service(lm.port));
+  st = await r.get('/api/connect/status');
+  assert.equal(st.nova.devices.length, 1);
+  assert.equal(st.nova.devices[0].name, 'NOVA B0100SIM');
+  assert.equal(st.nova.devices[0].serial, 'B0100SIM');
+  assert.equal(st.cause.id, 'nova-connecting');
+  assert.equal(st.cause.title, 'FOUND: NOVA B0100SIM');
+  assert.deepEqual(st.guide.checks, [{ step: 0, ok: true }, { step: 1, ok: false }], 'found: the first step ticks');
+
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).connected));
+  st = await r.get('/api/connect/status');
+  assert.equal(st.state, 'connected');
+  assert.equal(st.source, 'nova');
+  assert.equal(st.ready, false);
+  assert.equal(st.cause, null);
+  assert.deepEqual(st.nova.device, { key: 'b0100sim', name: 'NOVA B0100SIM', serial: 'B0100SIM', address: '127.0.0.1', port: lm.port, manual: false });
+  assert.deepEqual(st.guide.checks, [{ step: 0, ok: true }, { step: 1, ok: true }]);
+  assert.equal(st.clients.length, 0, 'no connector is involved');
+
+  // the NOVA drops: said in words, and the game goes back by itself
+  await sleep(60);
+  lm.dropAll();
+  assert.ok(await until(() => links.length === 2));
+  st = await r.get('/api/connect/status');
+  if (!st.connected) {
+    assert.equal(st.cause.id, 'nova-dropped');
+    assert.equal(st.cause.title, 'THE NOVA DISCONNECTED');
+    assert.match(st.cause.help, /closed the connection.*trying to reach it again by itself/);
+  }
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).connected), 'reconnected with no restart');
+  assert.deepEqual(links, [true, false, true]);
+  lm.send(`${novaShot(1)}\n`);
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).state === 'ready'));
+  assert.equal((await r.get('/api/connect/status')).nova.shots, 1);
+});
+
+test('several NOVAs: the API picks one; a typed address works without discovery; both are remembered', async (t) => {
+  const a = await fakeNova(t), b = await fakeNova(t);
+  const one = service(a.port, { name: 'NOVA B0100AAA', txt: { serial: 'B0100AAA' } });
+  const two = service(b.port, { name: 'NOVA B0100BBB', txt: { serial: 'B0100BBB' } });
+  const browse = fakeBrowse([one, two]);
+  const r = await rig(t, { browse });
+  await r.hub.start();
+  await r.post('/api/connect/device', { id: NOVA_ID });
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).nova.state === 'choose'));
+  let st = await r.get('/api/connect/status');
+  assert.deepEqual(st.nova.devices.map((d) => [d.key, d.name, d.serial]), [['b0100aaa', 'NOVA B0100AAA', 'B0100AAA'], ['b0100bbb', 'NOVA B0100BBB', 'B0100BBB']]);
+  assert.equal(st.cause.id, 'nova-choose');
+  assert.equal(st.cause.title, 'FOUND 2 NOVAS');
+  assert.equal(st.connected, false);
+
+  let out = await r.post('/api/connect/nova', { pick: 'nobody' });
+  assert.equal(out.http, 400);
+  assert.equal(out.code, 'BAD_PICK');
+  out = await r.post('/api/connect/nova', { pick: 'b0100bbb' });
+  assert.equal(out.ok, true);
+  assert.ok(await until(async () => (await r.get('/api/connect/status')).connected));
+  st = await r.get('/api/connect/status');
+  assert.equal(st.nova.device.serial, 'B0100BBB');
+  assert.equal(st.nova.picked, 'b0100bbb');
+  assert.equal(b.connections, 1);
+  assert.equal(a.connections, 0);
+
+  // a typed address: validated, then used instead of the search
+  for (const bad of ['', 'not an address', '999.1.1.1', 'http://x', 42, ['127.0.0.1']]) {
+    out = await r.post('/api/connect/nova', { manual: bad });
+    if (bad === '') { assert.equal(out.ok, true, 'nothing typed: nothing set'); continue; }
+    assert.equal(out.http, 400, JSON.stringify(bad));
+    assert.equal(out.code, 'BAD_ADDRESS');
+  }
+  out = await r.post('/api/connect/nova', { manual: `127.0.0.1:${a.port}` });
+  assert.equal(out.ok, true);
+  assert.equal(out.nova.manual, `127.0.0.1:${a.port}`);
+  assert.equal(browse.live().length, 0, 'an address was typed: no search');
+  assert.ok(await until(async () => { const s = await r.get('/api/connect/status'); return s.connected && s.nova.device.manual; }));
+  assert.equal(a.connections, 1);
+  assert.ok(await until(() => b.clients.size === 0), 'the picked one is let go');
+
+  // the game started again: the same data dir, the same choices, no question asked
+  const kept = JSON.parse(fs.readFileSync(path.join(r.dataDir, 'launch-monitor.json'), 'utf8'));
+  assert.deepEqual(kept.nova, { manual: `127.0.0.1:${a.port}`, pick: 'b0100bbb' });
+  r.hub.stop();
+  assert.ok(await until(() => a.clients.size === 0));
+  const again = await rig(t, { dataDir: r.dataDir, browse: fakeBrowse([one, two]) });
+  await again.hub.start();
+  assert.ok(await until(async () => (await again.get('/api/connect/status')).connected));
+  st = await again.get('/api/connect/status');
+  assert.equal(st.nova.manual, `127.0.0.1:${a.port}`);
+  assert.equal(st.nova.device.manual, true);
+
+  // the address is taken back: the search, and the pick from before
+  out = await again.post('/api/connect/nova', { manual: null });
+  assert.equal(out.nova.manual, null);
+  assert.ok(await until(async () => { const s = await again.get('/api/connect/status'); return s.connected && s.nova.device.serial === 'B0100BBB'; }), 'the NOVA picked before, with no question');
+
+  // an address where nothing answers
+  const gone = await fakeNova(t);
+  const dead = gone.port;
+  await gone.close();
+  await again.post('/api/connect/nova', { manual: `127.0.0.1:${dead}` });
+  assert.ok(await until(async () => ((await again.get('/api/connect/status')).cause || {}).id === 'nova-manual-failed'));
+  st = await again.get('/api/connect/status');
+  assert.equal(st.cause.title, 'NO NOVA AT THAT ADDRESS YET');
+  assert.match(st.cause.help, new RegExp(`127\\.0\\.0\\.1:${dead} is there but did not accept the connection`));
+  assert.equal(st.connected, false);
+
+  // v6 SEARCH AGAIN: from the start, the dead address let go, and the NOVA picked before found again
+  out = await again.post('/api/connect/nova', { search: true });
+  assert.equal(out.ok, true);
+  assert.equal(out.nova.manual, null);
+  assert.ok(await until(async () => { const s = await again.get('/api/connect/status'); return s.connected && s.nova.device.serial === 'B0100BBB'; }));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(again.dataDir, 'launch-monitor.json'), 'utf8')).nova.manual ?? null, null, 'and it is remembered');
+});
+
+test('novaCause and diagnose: every state of the NOVA route in plain words', () => {
+  const base = { port: 921, listener: { state: 'port-in-use', holderName: 'GSPro' }, connected: false, source: null, route: 'nova' };
+  const n = (state, extra = {}) => ({ on: true, state, devices: [], device: null, lastError: null, discovery: { ok: true, reason: null }, everConnected: false, ...extra });
+  assert.equal(diagnose({ ...base, nova: null }).id, 'nova-off');
+  assert.equal(diagnose({ ...base, nova: n('searching') }).id, 'nova-searching', 'GSPro on port 921 is not this route\'s problem');
+  assert.equal(diagnose({ ...base, nova: n('not-found') }).id, 'nova-not-found');
+  assert.match(diagnose({ ...base, nova: n('not-found') }).help, /Windows Firewall/);
+  const blind = diagnose({ ...base, nova: n('no-discovery', { discovery: { ok: false, reason: 'another program holds the network discovery port (5353) for itself' } }) });
+  assert.equal(blind.title, 'THIS PC CANNOT SEARCH THE NETWORK');
+  assert.equal(blind.help, 'Another program holds the network discovery port (5353) for itself. Type the NOVA\'s address instead, or search again.');
+  const two = [{ key: 'a', name: 'NOVA A', address: '192.168.1.50' }, { key: 'b', name: 'NOVA B', address: '192.168.1.51' }];
+  assert.equal(diagnose({ ...base, nova: n('choose', { devices: two }) }).title, 'FOUND 2 NOVAS');
+  const found = diagnose({ ...base, nova: n('connecting', { devices: [two[0]] }) });
+  assert.deepEqual(found, { id: 'nova-connecting', title: 'FOUND: NOVA A', help: 'Connecting to it at 192.168.1.50.' });
+  const typed = { key: null, name: '192.168.1.50:2921', address: '192.168.1.50', port: 2921, manual: true };
+  assert.equal(diagnose({ ...base, nova: n('connecting', { device: typed }) }).title, 'CONNECTING');
+  const err = { id: 'timeout', text: 'No answer from NOVA A (192.168.1.50). Is the NOVA on, and on the same network as this PC?', at: 1 };
+  assert.equal(diagnose({ ...base, nova: n('unreachable', { device: two[0], lastError: err }) }).id, 'nova-unreachable');
+  assert.match(diagnose({ ...base, nova: n('unreachable', { device: two[0], lastError: err }) }).help, /^No answer from NOVA A .* The game keeps trying\. You can also search again, or type its address\.$/);
+  assert.equal(diagnose({ ...base, nova: n('unreachable', { device: two[0], lastError: err, everConnected: true }) }).id, 'nova-dropped');
+  assert.equal(diagnose({ ...base, nova: n('unreachable', { device: typed, lastError: err }) }).id, 'nova-manual-failed');
+  // connected: quiet for a while, then a hint that says it is untested
+  const up = { ...base, connected: true, source: 'nova', nova: n('connected', { device: two[0] }) };
+  assert.equal(diagnose({ ...up, novaConnectedForMs: 5000, novaShots: 0 }), null);
+  const quietNova = diagnose({ ...up, novaConnectedForMs: 25000, novaShots: 0 });
+  assert.equal(quietNova.id, 'nova-no-shots');
+  assert.match(quietNova.help, /untested on a real NOVA/);
+  assert.equal(diagnose({ ...up, novaConnectedForMs: 25000, novaShots: 3 }), null);
+  // a connector connected while the NOVA is the choice: the connector's own diagnosis
+  assert.equal(diagnose({ ...base, listener: { state: 'listening' }, connected: true, source: 'open-connect', connectedForMs: 25000, shotsThisConnection: 0, nova: n('searching') }).id, 'no-shots');
+  assert.equal(novaCause(n('off')).id, 'nova-off');
+  // the guide's new check
+  const dev = { guide: { checks: [{ step: 0, want: 'found' }, { step: 1, want: 'connected' }] } };
+  assert.deepEqual(guideChecks(dev, {}).map((c) => c.ok), [false, false]);
+  assert.deepEqual(guideChecks(dev, { found: true }).map((c) => c.ok), [true, false]);
+  assert.deepEqual(guideChecks(dev, { found: true, connected: true }).map((c) => c.ok), [true, true]);
 });

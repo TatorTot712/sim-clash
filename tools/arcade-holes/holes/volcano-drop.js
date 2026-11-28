@@ -247,11 +247,11 @@ module.exports = {
     par: 3,
     name: 'Volcano Drop',
     line: [TEE, PIN],
-    note: 'From the crater rim, 34 metres down to an island in the lava: it plays two clubs shorter than its 191 yards. The Jaws stand on the line: go between them, or left to the Ash Terrace. A reef catches a ball just short; long and wide melt.',
+    note: 'From the crater rim, 112 feet down to an island in the lava: it plays two clubs shorter than its 191 yards. The Jaws stand on the line: go between them, or left to the Ash Terrace. A reef catches a ball just short; long and wide melt.',
     greenNote: 'Seen through the Jaws, a pot bunker in front of the flag. From the Ash Terrace it is a wedge across the lava, with nothing in the way.',
     routes: [
       { id: 'safe', name: 'The Ash Terrace', note: 'Left, to the wide shelf on the west wall: the shortest carry. Then a wedge across, round the Jaws.' },
-      { id: 'risky', name: 'Through the Jaws', note: 'Straight at the flag between the fangs: a 21 metre gate, 100 yards out. All carry.' },
+      { id: 'risky', name: 'Through the Jaws', note: 'Straight at the flag between the fangs: a gate 23 yards wide, 100 yards out. All carry.' },
       { id: 'rocket', name: 'Over the Jaws', note: 'Only a Rocket flies higher than the fangs. From up there the whole island is open.' },
     ],
   },

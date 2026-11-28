@@ -9,7 +9,8 @@
  * Lines play one after another and never overlap. A say() with a HIGHER priority than
  * everything playing and waiting clears the queue and cuts in; anything else waits its
  * turn. A sentence that has waited too long to start (maxWaitMs) is dropped: a shot
- * callout six seconds late is worse than none.
+ * callout six seconds late is worse than none. A sentence said with `hold: true` (a rival's
+ * line) is the exception to cutting in: it is let finish, and the higher priority speaks next.
  */
 
 export const DEFAULT_PACK = 'announcer';
@@ -59,6 +60,7 @@ export function normaliseLine(line) {
     } else if (it && typeof it === 'object') {
       const fallback = typeof it.fallback === 'string' && it.fallback ? it.fallback : null;
       if (typeof it.name === 'string' && it.name.trim()) out.push({ kind: 'name', name: it.name.trim(), fallback });
+      else if (typeof it.clip === 'string' && it.clip) out.push({ kind: 'clip', url: it.clip });   // v5:rival a recording by its address (a rival's line: not of the announcer's pack)
       else if (typeof it.id === 'string' && it.id) out.push({ kind: 'line', id: it.id });
       else if (fallback) out.push({ kind: 'line', id: fallback });
     }
@@ -90,6 +92,7 @@ export class VoiceQueue {
     this._timer = null;
     this._gen = 0;           // bumped by a flush: late callbacks of the old generation do nothing
     this._active = false;
+    this._playingKind = null;   // the kind of the item under way ('clip': a rival's line)
   }
 
   /** Something is playing or waiting. */
@@ -99,22 +102,29 @@ export class VoiceQueue {
 
   say(line, options) {
     try {
-      const { priority = 1, gapMs = 120, maxWaitMs = 6000 } = options || {};
+      const { priority = 1, gapMs = 120, maxWaitMs = 6000, hold = false, onStart = null } = options || {};
       const items = normaliseLine(line);
       if (!items.length || typeof this._load !== 'function' || typeof this._play !== 'function') return false;
       const pr = Number.isFinite(Number(priority)) ? Number(priority) : 1;
       if (this.busy) {
         const top = Math.max(this._current ? this._current.priority : -Infinity, ...this._batches.map((b) => b.priority));
-        if (pr > top) this._flush();
-        else if (this._batches.length >= this._maxPending) return false;
+        if (pr > top) {
+          // v5:rival a sentence said with `hold` is never cut off mid-word: the newcomer takes
+          // the front of the line and speaks as soon as it has finished
+          if (this._current && this._current.hold && this._running) this._batches = [];
+          else this._flush();
+        } else if (this._batches.length >= this._maxPending) return false;
       }
       const batch = {
         priority: pr,
+        hold: hold === true,
+        onStart: typeof onStart === 'function' ? onStart : null,   // told once, when the sentence is first heard
+        heard: false,
         gapMs: Math.max(0, Number.isFinite(Number(gapMs)) ? Number(gapMs) : 120),
         expires: this._now() + Math.max(0, Number.isFinite(Number(maxWaitMs)) ? Number(maxWaitMs) : 6000),
         started: false,
         // every clip of the sentence starts loading now, so the second line is ready when the first ends
-        items: items.map((item) => ({ ready: this._prepare(item) })),
+        items: items.map((item) => ({ kind: item.kind, ready: this._prepare(item) })),
       };
       this._batches.push(batch);
       if (!this._running) this._next();
@@ -128,6 +138,41 @@ export class VoiceQueue {
   stop() {
     try { this._flush(); } catch (_) { /* never throws */ }
     this._setActive(false);
+  }
+
+  /**
+   * v6 Forget every 'clip' item (a rival's recorded line), waiting or playing, and leave the
+   * announcer's own lines where they are: they carry on, the next one straight away. For a
+   * match the player has left (the rival must not speak after it). -> how many were dropped.
+   */
+  dropClips() {
+    let dropped = 0;
+    try {
+      const keep = (b) => {
+        const before = b.items.length;
+        b.items = b.items.filter((it) => it.kind !== 'clip');
+        dropped += before - b.items.length;
+        return b.items.length > 0;
+      };
+      this._batches = this._batches.filter(keep);
+      const cur = this._current;
+      if (cur) keep(cur);
+      if (cur && this._running && this._playingKind === 'clip') {
+        // the rival is speaking (or between its words): cut it, then the announcer's next line
+        dropped++;
+        this._gen++;
+        if (this._timer != null) { this._clearTimer(this._timer); this._timer = null; }
+        const stop = this._stopFn;
+        this._stopFn = null;
+        this._running = false;
+        this._playingKind = null;
+        if (!cur.items.length) this._current = null;
+        if (stop) { try { stop(); } catch (_) { /* ignore */ } }
+        this._next();
+      }
+      if (!this.busy) this._setActive(false);
+    } catch (_) { /* never throws */ }
+    return dropped;
   }
 
   // ───────────── internals ─────────────
@@ -159,6 +204,7 @@ export class VoiceQueue {
     this._batches = [];
     this._current = null;
     this._running = false;
+    this._playingKind = null;
     if (stop) { try { stop(); } catch (_) { /* ignore */ } }
   }
 
@@ -181,6 +227,7 @@ export class VoiceQueue {
     const item = batch.items.shift();
     const gen = this._gen;
     this._running = true;
+    this._playingKind = item.kind || null;   // v6 dropClips: is a rival's line the one under way
     const advance = (gapMs) => {
       if (gen !== this._gen) return;
       this._stopFn = null;
@@ -191,6 +238,7 @@ export class VoiceQueue {
       if (gen !== this._gen) return;
       if (!clip) { advance(0); return; }
       this._setActive(true);
+      if (!batch.heard) { batch.heard = true; if (batch.onStart) { try { batch.onStart(); } catch (_) { /* the line still plays */ } } }
       let ended = false;
       const done = () => { if (!ended) { ended = true; advance(batch.gapMs); } };
       try {

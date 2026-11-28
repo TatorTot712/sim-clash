@@ -6,6 +6,7 @@
 // shot draws over the prediction, so the two can be compared.
 // Maths lives in render/flight-profile.js (unit-tested); this file only owns the SVG.
 import { shotProfile, profileUpTo, sideViewScale, toPolyline, toAreaPolygon } from './render/flight-profile.js';
+import * as U from './units.mjs';   // v5:units yards, feet and mph, or metres and km/h (SETTINGS > UNITS)
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const W = 360, H = 132;
@@ -109,7 +110,7 @@ export class FlightView {
     this.stdLine.setAttribute('points', p.std ? toPolyline(p.std.pts, scale) : '');
     this._markers(p.profile, scale, Math.round(p.apexFt ?? p.profile.apex?.h ?? 0), Math.round(p.carryYd), Infinity);
     this.title.textContent = 'PREDICTED FLIGHT';
-    this.stat.textContent = `carry ${Math.round(p.carryYd)} yd · apex ${Math.round(p.apexFt ?? p.profile.maxH)} ft`;
+    this.stat.textContent = `carry ${U.yards(p.carryYd)} · apex ${U.height(p.apexFt ?? p.profile.maxH)}`;   // v5:units
   }
 
   // A shot was struck. Putts aren't drawn (a flat line along the ground says nothing).
@@ -148,8 +149,8 @@ export class FlightView {
     this.ball.setAttribute('cy', scale.sy(head.h).toFixed(1));
 
     const { apexShown, landed } = this._markers(profile, scale, Math.round(cur.shot.sim.apexFt ?? profile.apex?.h ?? 0), Math.round(cur.shot.sim.carryYd), head.t);
-    const carry = landed ? `carry ${Math.round(cur.shot.sim.carryYd)} yd · ` : '';
-    this.stat.textContent = apexShown || landed ? `${carry}apex ${Math.round(cur.shot.sim.apexFt)} ft` : '';
+    const carry = landed ? `carry ${U.yards(cur.shot.sim.carryYd)} · ` : '';
+    this.stat.textContent = apexShown || landed ? `${carry}apex ${U.height(cur.shot.sim.apexFt)}` : '';
   }
 
   // Apex dot + drop line + "apex N ft", and the landing diamond + "carry N yd", for a
@@ -164,7 +165,7 @@ export class FlightView {
       this.apexDrop.setAttribute('y1', (ay + 4).toFixed(1)); this.apexDrop.setAttribute('y2', scale.sy(Math.max(scale.minH, 0)).toFixed(1));
       this.apexText.setAttribute('x', Math.min(Math.max(ax, 40), W - 40).toFixed(1));
       this.apexText.setAttribute('y', (ay - 7).toFixed(1));
-      this.apexText.textContent = `apex ${apexFt} ft`;
+      this.apexText.textContent = `apex ${U.height(apexFt)}`;
     }
     this.apexDot.style.display = this.apexDrop.style.display = this.apexText.style.display = apexShown ? '' : 'none';
     const land = profile.landing;
@@ -174,7 +175,7 @@ export class FlightView {
       this.landMark.setAttribute('d', `M${(lx - 4).toFixed(1)},${ly.toFixed(1)} L${lx.toFixed(1)},${(ly - 4).toFixed(1)} L${(lx + 4).toFixed(1)},${ly.toFixed(1)} L${lx.toFixed(1)},${(ly + 4).toFixed(1)} Z`);
       this.landText.setAttribute('x', Math.min(Math.max(lx, 44), W - 44).toFixed(1));
       this.landText.setAttribute('y', (ly - 9).toFixed(1));
-      this.landText.textContent = `carry ${carryYd} yd`;
+      this.landText.textContent = `carry ${U.yards(carryYd)}`;
     }
     this.landMark.style.display = this.landText.style.display = landed ? '' : 'none';
     // Keep the carry label from colliding with the apex label on short, high shots.
@@ -213,20 +214,20 @@ export class FlightView {
       el('line', { class: 'fv-gl', x1: scale.sx(d), x2: scale.sx(d), y1: scale.mt, y2: H - scale.mb }, this.gGrid);
       if (d > 0) {
         const tx = el('text', { class: 'fv-tick', x: scale.sx(d), y: H - scale.mb + 13, 'text-anchor': 'middle' }, this.gGrid);
-        tx.textContent = d;
+        tx.textContent = U.yd(d);   // v5:units (the grid keeps its lines; in metric their labels are the same places in metres)
       }
     }
     for (const h of scale.hTicks) {
       el('line', { class: h === 0 ? 'fv-gl fv-base' : 'fv-gl', x1: scale.ml, x2: W - scale.mr, y1: scale.sy(h), y2: scale.sy(h) }, this.gGrid);
       if (h !== scale.minH || h === 0) {
         const ty = el('text', { class: 'fv-tick', x: scale.ml - 5, y: scale.sy(h) + 3, 'text-anchor': 'end' }, this.gGrid);
-        ty.textContent = h;
+        ty.textContent = U.ft(h, 0);
       }
     }
     const unitD = el('text', { class: 'fv-unit', x: scale.ml, y: H - scale.mb + 13, 'text-anchor': 'middle' }, this.gGrid);
-    unitD.textContent = 'yd';
+    unitD.textContent = U.ydWord();
     const unitH = el('text', { class: 'fv-unit', x: 4, y: scale.mt - 5 }, this.gGrid);
-    unitH.textContent = 'ft';
+    unitH.textContent = U.ftWord();
     this.gGhost.textContent = '';
     for (const g of this.ghosts) {
       el('polyline', { class: 'fv-ghost', points: toPolyline(g.pts, scale) }, this.gGhost);

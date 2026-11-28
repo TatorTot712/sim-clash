@@ -123,7 +123,7 @@ test('the catalogue: fifteen balls and three tricks in order, each with a face; 
     assert.equal(typeof m.physics, 'object');
   }
   assert.equal(new Set(A.POWERUPS.map((p) => p.color)).size, A.POWERUPS.length, 'every trail its own colour');
-  assert.deepEqual(A.catalogue().map((p) => Object.keys(p)), A.POWERUPS.map(() => ['id', 'name', 'emoji', 'rarity', 'tagline', 'kind', 'color']));
+  assert.deepEqual(A.catalogue().map((p) => Object.keys(p)), A.POWERUPS.map(() => ['id', 'name', 'emoji', 'rarity', 'tagline', 'kind', 'color', 'effect', 'effectDist']));   // v5:clarity what it does to your shot (lib/ball-effects.js)
   for (const none of [null, undefined, '', 'banana', 'gust', 'fog']) {
     const m = A.modifiersFor(none);
     assert.equal(m.id, null);
@@ -233,7 +233,7 @@ test('Game.shotMods: null changes nothing; a power-up changes the launch after v
 });
 
 test('assists: dispersion straightens every shot but a putt; tap-ins replace the gimme', () => {
-  assert.deepEqual(A.ASSIST_DEFAULTS, { putting: 'easy', dispersion: 0.6, tapInFt: 8 });
+  assert.deepEqual(A.ASSIST_DEFAULTS, { putting: 'easy', dispersion: 0.6, tapInFt: 3 });   // (8 ft until v6: the owner asked for a real tap-in)
   const mods = A.modifiersFor(null, { dispersion: 0.5, tapInFt: 8 });
   assert.equal(mods.id, null);
   assert.equal(mods.gimmeFt, 8);
@@ -257,7 +257,9 @@ test('assists: dispersion straightens every shot but a putt; tap-ins replace the
   on.shotMods = A.modifiersFor(null, { dispersion: 0.5, tapInFt: 8, putting: 'off' });
   const tapped = on.handleShot(putt, 'PT');
   assert.equal(tapped.launch.hla, 1);
-  assert.ok(tapped.distToPinYd * 3 < 8 && tapped.distToPinYd > 0, `${tapped.distToPinYd * 3} ft left`);
+  // (v6:holed where the putt stopped is result.conceded.leftFt; the ball is then tapped into the cup)
+  assert.ok(tapped.conceded.leftFt < 8 && tapped.conceded.leftFt > 0, `${tapped.conceded.leftFt} ft left`);
+  assert.equal(tapped.distToPinYd, 0);
   assert.equal(tapped.holed, true);
   assert.equal(tapped.strokes, 4, 'the putt and the tap-in');
   assert.match(tapped.note, /Tap-in inside 8 ft \(\+1\)/);
@@ -580,7 +582,7 @@ test('arcade.json: every change is saved and read back; a missing or broken file
 test('ArcadeState.shotMods: the armed ball with the assists on top', () => {
   const s = new A.ArcadeState();
   const plain = s.shotMods(null);
-  assert.deepEqual([plain.id, plain.gimmeFt, plain.assist.dispersion], [null, 8, 0.6]);
+  assert.deepEqual([plain.id, plain.gimmeFt, plain.assist.dispersion], [null, 3, 0.6]);
   assert.deepEqual(plain.launch({ ...DRIVE, hla: 10, spinAxis: 5 }, { putt: false }), { ...DRIVE, hla: 6, spinAxis: 3 });
   assert.deepEqual(plain.launch({ ...PUTT, hla: 2 }, { putt: true }), { ...PUTT, hla: 2 });
   s.setAssist({ dispersion: 1, tapInFt: 0 });
@@ -1149,10 +1151,12 @@ test('callouts: putts and chips get their own, never the tee-shot ones', () => {
   const rammed = said(onGreen(3), roll(9), 'PT');
   assert.ok(rammed.result.distToPinYd * 3 > 30);
   assert.equal(rammed.id, null);
-  // the tap-in that is conceded afterwards does not hide a near miss
+  // v6:holed a putt that stops a foot away and is then given is in the hole: not SO CLOSE! (it
+  // used to be, while the cup sound played and the stroke counted), but TAP-IN +1
   const tapIn = said(onGreen(3, { mods: A.modifiersFor(null, { putting: 'off', dispersion: 1, tapInFt: 8 }) }), roll(4.05), 'PT');
   assert.equal(tapIn.result.holed, true);
-  assert.equal(tapIn.id, 'so-close');
+  assert.ok(tapIn.result.conceded.leftFt <= 1);
+  assert.equal(tapIn.id, 'tap-in');
 
   // chips: from 20 yd
   const chip = (speed, extra = {}, more = {}) => said(at(...CHIP_SPOT, 'fairway'), SWING.chip(speed, extra), 'SW', more);
@@ -1239,7 +1243,7 @@ test('a trick is never on the solo shelf: not granted, not kept, and arming one 
   const snap = loaded.snapshot();
   assert.equal(snap.powerups.length, 18);
   assert.deepEqual(snap.powerups.filter((p) => p.kind === 'trick').map((p) => p.id), ['gust', 'tiny-cup', 'fog']);
-  assert.deepEqual(snap.powerups[7], { id: 'fireball', name: 'Fireball', emoji: '🔥', rarity: 'epic', tagline: A.POWERUPS[7].tagline, kind: 'ball', color: 0xff3d00 });
+  assert.deepEqual(snap.powerups[7], { id: 'fireball', name: 'Fireball', emoji: '🔥', rarity: 'epic', tagline: A.POWERUPS[7].tagline, kind: 'ball', color: 0xff3d00, effect: 'FLIES A THIRD FARTHER, THEN A LONG ROLL', effectDist: null });   // v5:clarity
 });
 
 test('grantBalls and addCoins: add to the bay, save, and answer with the snapshot', () => {
@@ -1295,7 +1299,7 @@ test('an arcade.json from before v2 loads as it was, with three fresh challenges
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).version, 1, 'loading does not rewrite the file');
   s.addCoins(1);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(saved.version, 2);
+  assert.equal(saved.version, 3, 'saved in the current version (3: after the tap-in migration)');
   assert.deepEqual(saved.state.challenges, [{ id: 'fairways-3', progress: 0 }, { id: 'inside-10', progress: 0 }, { id: 'great-5', progress: 0 }]);
   assert.deepEqual([saved.state.coins, saved.state.inventory, saved.state.armed], [421, { rocket: 2, sticky: 1 }, 'rocket']);
 });
@@ -1376,4 +1380,29 @@ test('challenges: three live; real shots move them on; a finished one pays coins
   s.reset();
   assert.deepEqual(live(), [['fairways-3', 0], ['inside-10', 0], ['great-5', 0]]);
   assert.equal(s.snapshot().challengesDone, 0);
+});
+
+test('tap-in migration: a file from before the 3 ft default that still has the old 8 is read as 3, once; a chosen value is kept', () => {
+  const load = (file) => {
+    const dir = tmpDir();
+    fs.writeFileSync(path.join(dir, 'arcade.json'), JSON.stringify(file));
+    const s = new A.ArcadeState({ dataDir: dir, log: quiet });
+    return { s, dir, saved: JSON.parse(fs.readFileSync(path.join(dir, 'arcade.json'), 'utf8')) };
+  };
+  const old = (tapInFt) => ({ version: 2, state: { assist: { putting: 'easy', dispersion: 0.6, tapInFt } } });
+  const eight = load(old(8));
+  assert.equal(eight.s.assist.tapInFt, 3, 'old file with the old default 8: 3');
+  assert.equal(eight.saved.version, 3, 'written back in the new version at once');
+  assert.equal(eight.saved.state.assist.tapInFt, 3);
+  assert.equal(new A.ArcadeState({ dataDir: eight.dir, log: quiet }).assist.tapInFt, 3);
+  assert.equal(load(old(5)).s.assist.tapInFt, 5, 'old file with 5: kept');
+  assert.equal(load(old(0)).s.assist.tapInFt, 0, 'old file with tap-ins off: kept');
+  assert.equal(load({ state: { assist: { tapInFt: 8 } } }).s.assist.tapInFt, 3, 'a file with no version (version 1) too');
+  // chosen after the change: 8 stays 8, and stays 8 on the next start (it never runs twice)
+  const chosen = load({ version: 3, state: { assist: { putting: 'easy', dispersion: 0.6, tapInFt: 8 } } });
+  assert.equal(chosen.s.assist.tapInFt, 8, 'new file with 8: kept');
+  const dir = tmpDir();
+  const s = new A.ArcadeState({ dataDir: dir, log: quiet });
+  s.setAssist({ tapInFt: 8 });
+  assert.equal(new A.ArcadeState({ dataDir: dir, log: quiet }).assist.tapInFt, 8, 'set to 8 now, saved, loaded: still 8');
 });

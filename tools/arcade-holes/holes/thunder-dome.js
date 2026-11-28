@@ -206,8 +206,8 @@ module.exports = {
     par: 3,
     name: 'Thunder Dome',
     line: [TEE, PIN],
-    note: 'Out of the tunnel onto a stage ten metres above the pitch: 140 yards to the middle of a big level green, playing a club less. No water, nowhere to hide. The rings are 3, 7, 12 and 18 metres from the flag.',
-    greenNote: 'Forty metres across and all but level. A bunker front left, another back right.',
+    note: 'Out of the tunnel onto a stage 33 feet above the pitch: 140 yards to the middle of a big level green, playing a club less. No water, nowhere to hide. Four rings round the flag, wider apart the farther out.',
+    greenNote: '44 yards across and all but level. A bunker front left, another back right.',
   },
   surfaces: [
     { kind: 'tee', poly: tee },

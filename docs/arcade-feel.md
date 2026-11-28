@@ -17,7 +17,7 @@ That gives three phases per shot, each with its own job.
 | Phase | Real golf | Arcade |
 |---|---|---|
 | **Before** (10 to 20 s) | Read the hole, pick a club, aim your body | Game aims at the flag for you, shows a landing ring for the club, wind as one arrow, and the power-up dock. One decision: which ball. |
-| **Impact** (instant) | You feel it | Verdict from launch data before the ball has gone 10 yards: PERFECT / GREAT / GOOD, hit-stop, strike sound scaled to ball speed. This replaces the timing needle of a mobile arcade golf game. |
+| **Impact** (instant) | You feel it | Verdict from launch data before the ball has gone 10 yards: PERFECT / GREAT / GOOD, strike sound scaled to ball speed (no slow motion: the ball leaves at full speed). This replaces the timing needle of a mobile arcade golf game. |
 | **After** (5 to 13 s) | Watch it, walk | Cinematic flight, slow motion at the moments that matter, crowd scripted from the known path, points, coins, streak. Then straight to the next shot. |
 
 ## Why each mechanic exists
@@ -32,8 +32,7 @@ always play at full speed.
 
 | Window | When | Speed |
 |---|---|---|
-| strike | first 0.08 s of a shot of 95 mph or more, or of any Rocket ball (a hit-stop: a quarter of a second on screen, no SLOW-MO tag worth reading) | 35% |
-| lip | a moving ball, down and past its landing, passing within 1.1 m of the cup (0.45 m for a putt): from 0.7 s before to 0.45 s after | 33% (putt 50%) |
+| lip | a moving ball, down and past its landing, passing within 1.1 m of the cup (0.45 m for a putt): from 0.7 s before to 0.45 s after, and only while it is within 3 m of the cup (`NEAR_PIN_M`) | 33% (putt 50%) |
 | holing | a ball that goes in, **from when it closes on the cup**: once it is (and stays) within 3 m of it (putt 2.2 m), the last 1.8 s of the roll at most (putt 1.5 s) | 50% (putt 55%) |
 | holing, deep | the same window from 1 m out (0.9 m), the last 0.8 s at most, **through the drop and the hold** | 30% (putt 38%) |
 
@@ -42,6 +41,13 @@ Nothing starts before `LANDING_CLEAR_S` (0.9 s after touchdown), nor in the firs
 flies or pitches straight in, plays its flight and pitch at full speed and slows
 only the drop itself (30%). A ball that merely stops near the flag gets no slow
 motion: the camera does that job (the pin cam, below).
+
+There is nothing at impact. (Until v6 a shot of 95 mph or more, and every Rocket
+ball, had a 0.35x "strike" window over its first 0.08 s, with the letterbox and a
+"0.35x STRIKE" tag: that broke the rule and is gone.) Every window lies within
+`NEAR_PIN_M` (3 m) of the pin, and none starts in the first second of a full shot:
+`test/arcade-feel.test.mjs` holds that over a sweep of drives from 85 to 165 mph,
+irons, wedges, chips and putts, with every power-up ball, in both ground models.
 
 Dull stretches (mid-flight, long run-outs) play up to 3x fast, so no shot is on
 screen longer than `MAX_PLAY_S` (13.5 s), the drop and the hold included. Windows
@@ -261,7 +267,7 @@ game reads the putt for you.
 
 In easy mode a decent stroke goes in from anywhere, and a terrible one leaves a
 tap-in. Anything from the green counts as a putt (no accidental chips), and
-tap-ins inside 8 ft are conceded automatically. The stroke itself is still
+tap-ins inside 3 ft (the default; 8 until v6) are conceded automatically and played on into the cup. The stroke itself is still
 graded (`pure` / `good` / `poor`) so the HUD can say PURE ROLL.
 
 ### 3. Forgiveness on full shots (server, `assist.dispersion`)

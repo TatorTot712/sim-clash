@@ -44,7 +44,7 @@ no curve): a plain ball carries **244.4 yd** and finishes at **265.3 yd**.
 | `laser` | rare | HLA x0.15, spin axis x0.15 | | 244.4 / 265.3 | Dead straight from the club |
 | `moonball` | common | VLA +12 deg (max 60), spin x1.3 | `liftScale 1.6` | 222.9 / 247.2 | Apex 262 ft (3x), steep landing |
 | `bouncy` | common | | `bounceScale 2.2` | 244.4 / 297.2 | Keeps bouncing: +32 yd |
-| `fireball` | epic | speed x1.2 | `dragScale 0.85`, `liftScale 0.8`, `bounceScale 1.2`, `keepScale 1.5`, `rollScale 0.25` | 324.4 / 429.6 | Hot and low (apex 113 ft) and a 105 yd run-out; a 7-iron runs to ~238 |
+| `fireball` | epic | speed x1.2 | `dragScale 0.85`, `liftScale 0.8`, `bounceScale 1.2`, `keepScale 1.5`, `rollScale 0.25` | 324.4 / 429.6 | Leaves hot (apex 113 ft) and a 105 yd run-out; a 7-iron runs to ~238 |
 | `ghost` | rare | | `ignoreTrees` | 244.4 / 265.3 | No tree collisions at all: the flight is the one over open ground |
 | `skipper` | common | | `waterSkips 5` | 244.4 / 265.3 | Skips off water up to five times: a drive covers ~93 yd of water after its carry, a 7-iron ~66 yd; reaches the far bank of a 60 yd creek |
 | `yoyo` | rare | | `ripBackYd 20` | 244.4 / 224.4 | Lands, bites and rolls straight back 20 yd (driver, 7-iron and wedge alike, on fairway and green); less after a chip, nothing out of sand |
@@ -63,6 +63,16 @@ Each entry carries `{ id, name, emoji, rarity, tagline, kind, color }` for the c
 (`color`: the trail, a hex number), plus `boost: true` on the rocket-type balls
 (`rocket`, `fireball`, `titan`: a launch faster than the swing) and `payout` (the points
 and coins multiplier; default 0.5, Gold 2).
+
+The client entry also carries `effect` and `effectDist` (v5:clarity, `lib/ball-effects.js`): what the
+ball does to your shot in one line of capitals, in relative terms ("2X TO 2.5X YOUR DRIVE"),
+and the distance it names, if any. A line never stores a unit: `{d}` in `effect` stands for the
+distance and `effectDist` is `{ yd, m }` (the same simulated figure as a friendly number in each
+system), so a screen writes yards or metres (`public/arcade/ball-effects.js` `effectLine`). Every
+number in a line is measured on eight reference swings (drivers from 80 to 175 mph of ball
+speed, a 7-iron and a wedge) by `measure(id, ground)`, in both ground models, and held to
+it, swing by swing, by `test/ball-effects.test.js`: where one number is not true for every
+swing the line gives a range or none. Change a ball and its line fails until it is rewritten.
 
 `modifiersFor(id, assist?, { curses?, random? })` returns what `Game.shotMods` takes:
 
@@ -147,7 +157,7 @@ Stored in the arcade state (`assist`), applied whenever the layer is enabled.
 | --- | --- | --- | --- |
 | `putting` | `'off'`, `'assist'`, `'easy'` | `'easy'` | How much a putt is helped ("Putting levels" below; the maths is `lib/putt-assist.js`). A match plays its own level |
 | `dispersion` | 0..1 | 0.6 | HLA and spin axis of every non-putt are multiplied by this (1 = the real ball, 0 = dead straight). Stacks with Laser |
-| `tapInFt` | 0..20, in 0.5 steps | 8 | A ball that stops on the green this close is holed for +1 stroke, **in place of** `settings.gimmeFt`. 0 = no tap-ins. The note reads `Tap-in inside 8 ft (+1)` |
+| `tapInFt` | 0..20, in 0.5 steps | 3 (8 until v6; a saved 8 from before is read once as 3, `FILE_VERSION` 3) | A ball that stops on the green this close is holed for +1 stroke, **in place of** `settings.gimmeFt`, and is played on into the cup. 0 = no tap-ins. The note reads `Tap-in inside 3 ft (+1)` |
 
 A putt is decided before the launch is modified, by the test `simulateShot` makes: ball
 on a green, VLA < 2, speed < 40 mph. Putts keep their own line.
@@ -181,7 +191,7 @@ ratio of the solved pace. The assist **helps a decent putt and does not rescue a
   (`cupRadiusScale: 0`): if it still reaches the cup it passes at least 28 cm beside it
   (inside the 30 cm of a `robbed` callout), on the side the stroke erred to (the other
   side when a slope would bring it back over the cup). `made` is `false`. With the
-  default tap-in (8 ft) most misses are a tap-in: a miss costs the stroke, not two.
+  tap-in of 8 ft (the default until v6; it is 3 ft now) most misses were a tap-in: a miss cost the stroke, not two.
 - A stroke outside the window that **drops on its own** (as struck, at the real cup: a 6 ft
   putt 5 degrees off still catches the edge) is played as struck. The assist never takes a
   putt away, so no level holes fewer than the one below it.
@@ -541,8 +551,9 @@ and `POST /api/next-hole` roll again; a match rolls one per hole. The player's o
 conditions are held aside and are back with the next course that is not an arcade stage
 (`GET /api/conditions` answers `stageWind` and `day`). The HUD's wind dial and the lineup
 read the game's conditions, so they show the rolled wind. The Windcutter ignores it and a
-Gust comes on top of it, as with any wind. Real courses and the three-hole Arcade Classics
-are untouched.
+Gust comes on top of it, as with any wind. v6: every hole of every other course gets its own
+roll too: an Arcade Classics hole from the range of the stage it is, a real course from the
+day's wind 3 mph either side (the rest of the day's conditions kept).
 
 ## Routes
 
@@ -575,7 +586,7 @@ event). With the layer disabled there is no `arcade` event and no `result.arcade
 ```json
 {
   "enabled": true,
-  "assist": { "putting": "easy", "dispersion": 0.6, "tapInFt": 8 },
+  "assist": { "putting": "easy", "dispersion": 0.6, "tapInFt": 3 },
   "coins": 123,
   "xp": 975,
   "level": 1,
@@ -594,7 +605,7 @@ event). With the layer disabled there is no `arcade` event and no `result.arcade
   "levelSpan": 1000,
   "nextLevelXp": 1000,
   "powerups": [
-    { "id": "rocket", "name": "Rocket", "emoji": "🚀", "rarity": "epic", "tagline": "Strap a booster to it. A normal drive flies 500 yards.", "kind": "ball", "color": 16734751 }
+    { "id": "rocket", "name": "Rocket", "emoji": "🚀", "rarity": "epic", "tagline": "Strap a booster to it. Twice your drive, more on a gentle swing.", "kind": "ball", "color": 16734751 }
   ],
   "callouts": { "slice-house": { "text": "SLICE HOUSE!", "tone": "funny" } },
   "challenges": [

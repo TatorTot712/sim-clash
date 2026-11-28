@@ -11,12 +11,14 @@ The game listens on TCP port 921 and speaks GSPro Open Connect v1: it plays the 
 
 One thing decides most of this list. GSPro reaches most launch monitors through connections built into its own connector program (Uneekor, FlightScope, Garmin, Rapsodo, Full Swing, Square, ProTee and others each have their own mode there). Those do **not** use the Open API, and cannot be pointed at another program. Only three kinds of connector can feed this game: a maker's own Open API client, an open-source launch monitor's own, and community connectors.
 
+One launch monitor needs no connector at all: the OpenLaunch NOVA. Its maker publishes a local interface, so the game finds the NOVA on the network and connects to it (see "The OpenLaunch NOVA: a direct connection" below). That is written from the maker's developer guide and has **not** been tested on a real NOVA.
+
 Nothing here is presented as tested unless a ball has been hit with it on a real rig. Today that is one unit.
 
 | Tier | Meaning |
 | --- | --- |
 | **Tested** | Works on a real rig. |
-| **Expected to work** | Its own connector is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet. |
+| **Expected to work** | Its own connector or interface is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet. |
 | **Community / unofficial** | Needs an unofficial helper program between the launch monitor and the game. Untested here. |
 | **Not supported yet** | No way in that we know of. You can still play with test swings. |
 
@@ -28,7 +30,7 @@ Nothing here is presented as tested unless a ball has been hit with it on a real
 | --- | --- | --- | --- |
 | Foresight GCQuad | GCQuad | the Foresight bridge and GSPconnect (the connector inside your own GSPro installation) | GSPro's own: not included with the game |
 
-### Expected to work (8)
+### Expected to work (9)
 
 | Launch monitor | Models | Comes in through | Licence of that connector |
 | --- | --- | --- | --- |
@@ -40,8 +42,9 @@ Nothing here is presented as tested unless a ball has been hit with it on a real
 | GolfIn Idra | GolfIn Idra | [GolfIn's own software (its GSPro / Open API connection)](https://gsprogolf.com/) | GolfIn's own |
 | PiTrac | PiTrac (open-source, build it yourself) | [PiTrac's own GSPro interface](https://docs.pitrac.org/software/simulator-integration/) | GPL-2.0 |
 | OpenFlight | OpenFlight (open-source, build it yourself) | [OpenFlight's own GSPro (OpenConnectV1) connector](https://github.com/open-flight/openflight/blob/main/docs/using/simulator/gspro.md) | AGPL-3.0-or-later |
+| OpenLaunch NOVA | OpenLaunch NOVA | [The game itself, by the NOVA's own local API](https://github.com/OpenLaunchLabs/nova-developer-guide) | Built into the game (MIT); written from OpenLaunch's developer guide (Apache-2.0) |
 
-### Community / unofficial (13)
+### Community / unofficial (15)
 
 | Launch monitor | Models | Comes in through | Licence of that connector |
 | --- | --- | --- | --- |
@@ -50,7 +53,8 @@ Nothing here is presented as tested unless a ball has been hit with it on a real
 | Garmin Approach R10 | Approach R10 | [gsp-r10-adapter](https://github.com/mholow/gsp-r10-adapter) | MIT |
 | Garmin Approach R50 | Approach R50 | [MLM2PRO-GSPro-Connector (device: Garmin R50)](https://github.com/springbok/MLM2PRO-GSPro-Connector) | GPL-3.0 |
 | FlightScope Mevo+ / Mevo Gen2 / Xi | Mevo+, Mevo Gen2, Xi | [flighthook](https://github.com/divotmaker/flighthook) | MIT / Apache-2.0 |
-| SkyTrak / SkyTrak+ | SkyTrak+, SkyTrak (original) | [OpenSkyPlus2 (with its GSPro plugin)](https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html) | closed source, free to use |
+| FlightScope X2 | X2 | [Rela](https://docs.rela.golf/) | not open source as far as its documentation shows; no price stated, donations optional |
+| SkyTrak / SkyTrak+ | SkyTrak+, SkyTrak (original) | [Rela](https://docs.rela.golf/) | not open source as far as its documentation shows; no price stated, donations optional |
 | Rapsodo MLM2PRO | MLM2PRO | [MLM2PRO-GSPro-Connector](https://github.com/springbok/MLM2PRO-GSPro-Connector) | GPL-3.0 |
 | Square Golf Omni | Square Omni | [flighthook](https://github.com/divotmaker/flighthook) | MIT / Apache-2.0 |
 | Full Swing KIT | Full Swing KIT | [MLM2PRO-GSPro-Connector (device: Fullswing Kit)](https://github.com/springbok/MLM2PRO-GSPro-Connector) | GPL-3.0 |
@@ -58,16 +62,15 @@ Nothing here is presented as tested unless a ball has been hit with it on a real
 | Voice Caddie Swing Caddie SC4 / SC4 Pro | Swing Caddie SC4, Swing Caddie SC4 Pro | [MLM2PRO-GSPro-Connector (device: Voice Caddie SC4)](https://github.com/springbok/MLM2PRO-GSPro-Connector) | GPL-3.0 |
 | TruGolf Apogee | TruGolf Apogee | [MLM2PRO-GSPro-Connector (device: TruGolf Apogee Apex)](https://github.com/springbok/MLM2PRO-GSPro-Connector) | GPL-3.0 |
 | ProTee VX | ProTee VX | [VX Connector](https://github.com/zonkey-acoustic/vx-connector) | MIT (per its README) |
+| GolfJoy GDS / GR / Spica | GolfJoy GDS Pro (GDS Plus), GolfJoy GR2, GolfJoy GR3, GolfJoy GR3 Pro, GolfJoy Spica 3 | [Rela](https://docs.rela.golf/) | not open source as far as its documentation shows; no price stated, donations optional |
 
-### Not supported yet (8)
+### Not supported yet (6)
 
 | Launch monitor | Why not |
 | --- | --- |
-| FlightScope X3 / X2 / Mevo (original) | No connector was found that sends these units' shots as Open Connect. GSPro reaches the X2 and X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only. |
-| OpenLaunch NOVA | The NOVA reaches GSPro through GSPro's own built-in connection, which cannot be pointed at this game. It is the best candidate for a direct connection, though: OpenLaunch publishes a local API (JSON over TCP and WebSocket, found on the network automatically) with an Apache-2.0 developer guide. See the roadmap. |
+| FlightScope X3 / Mevo (original) | No connector was found that sends these units' shots as Open Connect. GSPro reaches the X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only. (The X2 has its own entry: Rela names it.) |
 | OptiShot Nova / BallFlight / Orbit | OptiShot's units run OptiShot's own Orion software. No connector was found that sends their shots to GSPro or as Open Connect, and they are not on GSPro's supported list. (The Nova on GSPro's list is OpenLaunch's, a different product.) |
 | Golfzon WAVE | No connector was found that sends the WAVE's shots to GSPro or as Open Connect, and it is not on GSPro's supported list. |
-| GolfJoy GDS / GR / Spica | GolfJoy units reach GSPro through GSPro's own built-in connection over a fixed private network link, which cannot be pointed at this game. GolfJoy had an Open API route before that; whether it still works is not known. |
 | VTrack | VTrack reaches GSPro through GSPro's own built-in connection, started from VTrack's toolkit. How its shots travel is not documented, and no connector was found that sends them as Open Connect. |
 | Bluetees RAINMAKER | The RAINMAKER reaches GSPro through GSPro's own built-in connection (paired with a PIN), which cannot be pointed at this game. |
 | Ernest Sports ES16 / ES Tour Plus | No connector was found that sends these units' shots to GSPro or as Open Connect, and they are not on GSPro's supported list. |
@@ -179,9 +182,13 @@ Steps:
 4. Press Connect for the device, then Connect for GSPro.
 5. Hit a ball.
 
+Other connectors:
+
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
+
 Notes:
 
-- Untested here. Square documents SQG GSPro Connect as an Open API client, which is what this game listens for on this PC.
+- Not tested by us. A player has played the game on a Square Golf Home Edition through the standalone SQG GSPro Connect and contributed the fix that makes Square look for the next ball after each shot (in 1.0.0-beta.4; before it, Square stopped until you changed clubs). Square documents SQG GSPro Connect as an Open API client, which is what this game listens for on this PC.
 - Not known: whether it lets you change the address or port, and whether it looks for GSPro itself before connecting.
 - GSPro has since added Square as a built-in connection; the Open API connector may no longer be the one Square recommends.
 
@@ -190,6 +197,7 @@ Sources:
 - <https://squaregolf.com/pages/software-3ps-gspro>: Square's steps: select Open API in GSPro, then SQG GSPro Connect
 - <https://gsprogolf.com/GSProConnectV1.html>: The Open API address: 127.0.0.1, port 921
 - <https://www.playbetter.com/blogs/golf-simulator-software/what-golf-simulators-work-with-gspro>: Retailer: Square now connects natively *(a report, not confirmed)*
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
 ### NVisage N1
 
@@ -335,6 +343,46 @@ Sources:
 - <https://raw.githubusercontent.com/open-flight/openflight/main/src/openflight/sim/config.py>: Source: defaults host 127.0.0.1, port 921
 - <https://raw.githubusercontent.com/open-flight/openflight/main/LICENSE>: AGPL-3.0-or-later
 
+### OpenLaunch NOVA
+
+**Expected to work.** Models: OpenLaunch NOVA. Catalogue id: `openlaunch-nova`.
+
+No connector program. Comes in through: [The game itself, by the NOVA's own local API](https://github.com/OpenLaunchLabs/nova-developer-guide) (Built into the game (MIT); written from OpenLaunch's developer guide (Apache-2.0)).
+
+You need:
+
+- The NOVA and this PC on the same network
+
+Steps:
+
+1. Switch the NOVA on, on the same network as this PC.
+2. Wait a moment: the game finds it by itself.
+3. Hit a test ball.
+
+Other connectors:
+
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
+
+Notes:
+
+- Untested on a real NOVA: nobody has hit a ball with one into this game yet. The game follows OpenLaunch's published local API, and was only tried against a stand-in written from that guide.
+- Not found? The NOVA and this PC must be on the same network, not a guest network. Some routers block discovery: type the NOVA's address in the wizard instead.
+- If Windows Firewall asked about this game and the answer was not Allow, it can block the search. Typing the NOVA's address still works.
+- No connector program: the game looks for the NOVA on your network (mDNS), connects to its port (TCP 2921) and only listens. It sends the NOVA nothing.
+- Ball data only, going by the developer guide: speed, launch, direction, spin and spin axis. Its example message carries no club data.
+- For spin, OpenLaunch's own help asks for a ball with bold black markings (chevrons). Coloured markings and a single logo read poorly.
+- The NOVA's Windows app is its bridge to GSPro and other programs. This game should not need it: it talks to the NOVA itself.
+- The NOVA reaches GSPro through GSPro's own built-in connection, which is a different road and cannot be pointed at this game.
+
+Sources:
+
+- <https://github.com/OpenLaunchLabs/nova-developer-guide>: OpenLaunch's developer guide (Apache-2.0): a receive-only local API, JSON over TCP, found by mDNS as _openapi-nova._tcp
+- <https://github.com/OpenLaunchLabs/nova-developer-guide/blob/main/tools/nova_simulator.py>: The guide's simulator: TCP port 2921, the mDNS name and TXT fields, the Open Connect shaped shot message
+- <https://openlaunch.io/pages/open-data>: OpenLaunch's site: shot data as JSON on the local network by a documented TCP or WebSocket API, found by mDNS
+- <https://openlaunch.io/pages/troubleshooting>: OpenLaunch's help: marked balls for spin; the Windows app as the bridge to simulator software
+- <https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md>: Nova Open Launch is its own interface inside GSPro Connect
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
+
 ### Foresight GC2
 
 **Community / unofficial.** Models: GC2, GC2 + HMT. Catalogue id: `foresight-gc2`.
@@ -362,6 +410,7 @@ Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
 Other connectors:
 
 - [GSPro-gc2-API-Interface](https://github.com/ParnoldAlmer/GSPro-gc2-API-Interface) (no licence file). Python, GC2 over USB or Bluetooth. The address comes from its Config.txt (default localhost); the port is fixed at 921.
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
 
 Notes:
 
@@ -373,6 +422,7 @@ Sources:
 - <https://github.com/matthew-johnston/gspro-gc2-connector>: Source (main.rs, gs_pro.rs): Open Connect client with --gs-pro-ip and --gs-pro-port
 - <https://github.com/ParnoldAlmer/GSPro-gc2-API-Interface>: Source (OpenAPI.py, gc2USB.py): IP from Config.txt, port 921
 - <https://support.foresightsports.com/support/software/gspro-integration>: The official integration does not support the GC2
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
 ### Uneekor EYE XO / XO2 / EYE MINI / QED
 
@@ -390,13 +440,6 @@ Steps:
 2. Start the game: it starts its VIEW watcher by itself.
 3. Hit a ball in VIEW: the watcher sends it to the game.
 
-Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
-
-| Setting | Value |
-| --- | --- |
-| BIRDIE_OC_HOST | `ADDRESS` |
-| BIRDIE_OC_PORT | `921` |
-
 Other connectors:
 
 - [MLM2PRO-GSPro-Connector (reads the VIEW window off the screen)](https://github.com/springbok/MLM2PRO-GSPro-Connector/wiki/Uneekor) (GPL-3.0). EYE MINI and EYE MINI LITE. Enter this PC's network address, not 127.0.0.1 (see the Rapsodo entry for why).
@@ -404,7 +447,7 @@ Other connectors:
 Notes:
 
 - Not tested by this project. The watcher comes from Open-Birdie, which this game is built on; it reads the shot files VIEW writes.
-- The desktop game (installed, or npm start) starts the watcher by itself when it finds VIEW's ShotData folder on this PC; BIRDIE_NO_WATCH=1 switches that off. Only the game server without its window (npm run start:server) needs the watcher started by hand: npm run watch, with Node.js.
+- The desktop game (installed, or npm start) starts the watcher by itself, already pointed at this game, when it finds VIEW's ShotData folder on this PC: there is nothing to type. (For developers: BIRDIE_NO_WATCH=1 switches that off, and the game server without its window, npm run start:server, needs the watcher started by hand with npm run watch; BIRDIE_OC_HOST and BIRDIE_OC_PORT point it somewhere else.)
 - VIEW reports ball speed in metres per second: the watcher converts it (--speed-scale 2.23694).
 - GSPro's own Uneekor connection is private to GSPro and cannot be pointed at this game.
 - There is no status line for the watcher in the game yet: the launch monitor light turns on when it has connected.
@@ -444,6 +487,7 @@ Other connectors:
 
 - [flighthook](https://github.com/divotmaker/flighthook) (MIT / Apache-2.0). R10 over Bluetooth. Set address = "127.0.0.1:921" under [openconnect_client.0] in %APPDATA%\flighthook\config.toml.
 - [gspro-garmin-connect-v2](https://github.com/travislang/gspro-garmin-connect-v2) (MIT (per its package.json)). Uses the Garmin Golf app's E6 Connect setting. Its target is fixed at 127.0.0.1:921: this PC only, default port only.
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
 
 Notes:
 
@@ -456,6 +500,7 @@ Sources:
 - <https://github.com/divotmaker/flighthook>: README: R10 over BLE, Open Connect client address in config.toml
 - <https://github.com/travislang/gspro-garmin-connect-v2>: Source (src/env.js): fixed 127.0.0.1:921
 - <https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/garmin-approach-r10-connection-guide.md>: GSPro's own R10 connection is Bluetooth inside GSPro Connect, not Open API
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
 ### Garmin Approach R50
 
@@ -516,6 +561,7 @@ Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
 Other connectors:
 
 - [MLM2PRO-GSPro-Connector (reads the FS Golf PC window off the screen)](https://github.com/springbok/MLM2PRO-GSPro-Connector/wiki/Mevo+) (GPL-3.0). Needs FS Golf PC 2.0 (FlightScope's Pro Package). Enter this PC's network address, not 127.0.0.1.
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
 
 Notes:
 
@@ -528,44 +574,87 @@ Sources:
 - <https://github.com/divotmaker/flighthook>: README: Mevo+, Mevo Gen2 and Xi over TCP 5100; Open Connect client address in config.toml
 - <https://github.com/springbok/MLM2PRO-GSPro-Connector/wiki/Mevo+>: The screen-reading route
 - <https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/flightscope-guide>: GSPro's own FlightScope connection (device 192.168.2.1, port 5100)
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
-### SkyTrak / SkyTrak+
+### FlightScope X2
 
-**Community / unofficial.** Models: SkyTrak+, SkyTrak (original). Catalogue id: `skytrak`.
+**Community / unofficial.** Models: X2. Catalogue id: `flightscope-x2`.
 
-Connector: [OpenSkyPlus2 (with its GSPro plugin)](https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html) (closed source, free to use).
+Connector: [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional).
 
 You need:
 
-- The SkyTrak PC app (versions 5.4 to 5.8 are the ones OpenSkyPlus2 names)
-- A SkyTrak plan that allows the PC app
+- Whatever FlightScope software or plan the X2 needs to give shot data (Rela does not get round one)
 
 Steps:
 
-1. Install OpenSkyPlus2 into the SkyTrak PC app (its guide).
-2. Leave its GSPro address at 127.0.0.1 and port at 921.
-3. Start the SkyTrak app and connect your SkyTrak.
+1. Install Rela. Choose the X2, and GSPro as the simulator.
+2. Close GSPro if it is open. Switch the X2 on.
+3. Open Rela and press Search under Device.
 4. Hit a ball.
 
 Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
 
 | Setting | Value |
 | --- | --- |
-| Hostname | `ADDRESS` |
-| Port | `921` |
+| Simulator Connection: host | `ADDRESS` |
+| Simulator Connection: port | `921` |
+
+Notes:
+
+- Untested here: nobody has reported an X2 working with this game. It is listed because Rela's documentation names the FlightScope Xi/X2 among its devices and Rela sends shots the way GSPro takes them.
+- Rela's documentation does not say what it needs for the X2. Follow its installation guide.
+- Rela is an unofficial program by a hobbyist, not by FlightScope or by this game.
+
+Sources:
+
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
+- <https://docs.rela.golf/rela/user-guide/>: Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe
+- <https://docs.rela.golf/rela/installation/>: Rela's installation guide: per-device requirements
+- <https://gsprogolf.com/>: GSPro's supported list (X2, X3 through its own integration): GSPro's own FlightScope connection is private to GSPro
+
+### SkyTrak / SkyTrak+
+
+**Community / unofficial.** Models: SkyTrak+, SkyTrak (original). Catalogue id: `skytrak`.
+
+Connector: [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional).
+
+You need:
+
+- Whatever SkyTrak plan your unit needs to give shot data (Rela does not get round one)
+
+Steps:
+
+1. Install Rela. Choose SkyTrak, and GSPro as the simulator.
+2. Close GSPro if it is open. Switch the SkyTrak on.
+3. Open Rela and press Search under Device.
+4. Hit a ball.
+
+Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
+
+| Setting | Value |
+| --- | --- |
+| Simulator Connection: host | `ADDRESS` |
+| Simulator Connection: port | `921` |
 
 Other connectors:
 
+- [OpenSkyPlus2 (with its GSPro plugin)](https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html) (closed source, free to use). Loads inside the SkyTrak PC app (versions 5.4 to 5.8), so it needs that app and a plan that allows it. Its GSPro address stays 127.0.0.1, port 921 (BepInEx\config\GsPro4Osp.cfg).
 - [OpenSkyPlus + GSPro4OSP (the older version)](https://github.com/OpenSkyPlus/GSPro4OSP) (custom licence: personal use only, not open source). Host and port in pluginsettings.json (default 127.0.0.1 and 921).
 
 Notes:
 
-- Untested here. SkyTrak does not support GSPro officially, so this is a community plug-in that loads inside the SkyTrak app; a SkyTrak update can break it.
-- The port is set in BepInEx\config\GsPro4Osp.cfg.
-- SkyTrak+ is the unit it targets; the original SkyTrak is reported to work.
+- Untested here. One player reported on 27 November 2026 that this game worked with Rela "out of the box"; which launch monitor they used was not stated.
+- Rela sends shots the way it sends them to GSPro, so GSPro is the simulator to choose in it. Its documentation does not state the default address and port: if no shot arrives, check they are the two shown here.
+- Rela is an unofficial program by a hobbyist. SkyTrak does not support third-party connectors, so an update on either side can break it.
+- Rela's guide says to let the launch monitor connect before the simulator. If shots do not arrive, close Rela, start this game, then open Rela again.
+- Rela's documentation names SkyTrak without saying which models. SkyTrak+ and the original are both listed here on that basis.
 
 Sources:
 
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
+- <https://docs.rela.golf/rela/user-guide/>: Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe
+- <https://docs.rela.golf/rela/installation/>: Rela's installation guide: "SkyTrak has no further requirements"; the installer asks for launch monitors and simulator outputs
 - <https://openskyplus2.github.io/OpenSkyPlus2/README-OpenSkyPlus2.html>: Project documentation: Open API at 127.0.0.1:921, port configurable
 - <https://openskyplus2.github.io/OpenSkyPlus2/FAQs-OpenSkyPlus2.html>: Not open source yet
 - <https://github.com/OpenSkyPlus/GSPro4OSP>: pluginsettings.json: Hostname 127.0.0.1, Port 921; its licence
@@ -639,6 +728,10 @@ Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
 | --- | --- |
 | [openconnect_client.0] address | `ADDRESS:921` |
 
+Other connectors:
+
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
+
 Notes:
 
 - Untested here. flighthook is a beta; it talks to the Omni over Bluetooth and forwards shots as an Open Connect client.
@@ -648,6 +741,7 @@ Sources:
 
 - <https://github.com/divotmaker/flighthook>: README: Square Omni over BLE; Open Connect client address
 - <https://github.com/divotmaker/allsquare>: The Omni protocol library flighthook uses
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
 ### Full Swing KIT
 
@@ -674,6 +768,10 @@ Settings to enter (ADDRESS is this PC's network address (the wizard shows it)):
 | IP Address | `ADDRESS` |
 | Port | `921` |
 
+Other connectors:
+
+- [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional). Listed in Rela's documentation for this unit. In Rela choose GSPro as the simulator; host 127.0.0.1, port 921. Untested here.
+
 Notes:
 
 - Untested here. The connector reads the numbers off the screen, so it is only as good as that picture.
@@ -685,6 +783,7 @@ Sources:
 - <https://github.com/springbok/MLM2PRO-GSPro-Connector/releases>: Release notes: the Fullswing Kit device
 - <https://raw.githubusercontent.com/springbok/MLM2PRO-GSPro-Connector/main/src/settings.py>: Source: device list, ip_address and port
 - <https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md>: Full Swing KIT is its own interface inside GSPro Connect
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
 
 ### TrackMan
 
@@ -832,27 +931,54 @@ Sources:
 - <https://csc.protee-united.com/hc/en-us/articles/10194104166684-ProTee-Labs-Changelog>: ProTee Labs changelog: GSPro OpenAPI no longer supported (1.11.11); a closed "ProTee Link" connector for other games *(a report, not confirmed)*
 - <https://golfsimulatorforum.com/forum/protee-golf-simulator/protee-launch-monitors/399370-protee-vx-and-gspro?p=419004>: Forum: a user's report of the "no longer supported" message
 
-### FlightScope X3 / X2 / Mevo (original)
+### GolfJoy GDS / GR / Spica
 
-**Not supported yet.** Models: X3, X3C, X2, Mevo (original). Catalogue id: `flightscope-x3`.
+**Community / unofficial.** Models: GolfJoy GDS Pro (GDS Plus), GolfJoy GR2, GolfJoy GR3, GolfJoy GR3 Pro, GolfJoy Spica 3. Catalogue id: `golfjoy`.
 
-No connector was found that sends these units' shots as Open Connect. GSPro reaches the X2 and X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only.
+Connector: [Rela](https://docs.rela.golf/) (not open source as far as its documentation shows; no price stated, donations optional).
+
+You need:
+
+- Whatever GolfJoy's own software or plan the unit needs to give shot data (Rela does not get round one)
+
+Steps:
+
+1. Install Rela. Choose GolfJoy, and GSPro as the simulator.
+2. Close GSPro if it is open. Switch the launch monitor on.
+3. Open Rela and press Search under Device.
+4. Hit a ball.
+
+Settings to enter (ADDRESS is `127.0.0.1` (the connector runs on this PC)):
+
+| Setting | Value |
+| --- | --- |
+| Simulator Connection: host | `ADDRESS` |
+| Simulator Connection: port | `921` |
+
+Notes:
+
+- Untested here: nobody has reported a GolfJoy unit working with this game. It is listed because Rela's documentation names GolfJoy among its devices and Rela sends shots the way GSPro takes them.
+- Rela's installation guide may ask for more for some devices than for others. Follow its page for GolfJoy.
+- Rela is an unofficial program by a hobbyist, not by GolfJoy or by this game.
+
+Sources:
+
+- <https://docs.rela.golf/rela/faq/>: Rela's device list: SkyTrak, GC2, FlightScope Xi/X2, GolfJoy, Mevo+/Gen2, Square, Nova, Garmin R10, Full Swing KIT
+- <https://docs.rela.golf/rela/user-guide/>: Rela's guide: simulator outputs include GSPro; host and port of the simulator connection can be changed; written by eKsiSLe
+- <https://docs.rela.golf/rela/installation/>: Rela's installation guide: per-device requirements
+- <https://www.golfjoy.com/pages/gspro-native-support-for-golfjoy-launch-monitors>: GolfJoy's guide to the native GSPro connection
+- <https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md>: GolfJoy is its own interface inside GSPro Connect
+
+### FlightScope X3 / Mevo (original)
+
+**Not supported yet.** Models: X3, X3C, Mevo (original). Catalogue id: `flightscope-x3`.
+
+No connector was found that sends these units' shots as Open Connect. GSPro reaches the X3 through its own private FlightScope connection; FlightScope says the original Mevo does not support simulator courses, and opens the X3C to approved integrators only. (The X2 has its own entry: Rela names it.)
 
 Sources:
 
 - <https://flightscope.com/faqs/main>: FlightScope FAQ: original Mevo and simulation; X3C and third-party software
 - <https://gsprogolf.com/>: GSPro's supported list (X2, X3 through its own integration)
-
-### OpenLaunch NOVA
-
-**Not supported yet.** Models: OpenLaunch NOVA. Catalogue id: `openlaunch-nova`.
-
-The NOVA reaches GSPro through GSPro's own built-in connection, which cannot be pointed at this game. It is the best candidate for a direct connection, though: OpenLaunch publishes a local API (JSON over TCP and WebSocket, found on the network automatically) with an Apache-2.0 developer guide. See the roadmap.
-
-Sources:
-
-- <https://github.com/OpenLaunchLabs/nova-developer-guide>: OpenLaunch's developer guide: the local API
-- <https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md>: Nova Open Launch is its own interface inside GSPro Connect
 
 ### OptiShot Nova / BallFlight / Orbit
 
@@ -875,17 +1001,6 @@ Sources:
 
 - <https://gsprogolf.com/>: Golfzon is not on GSPro's supported list
 - <https://thegolfwire.com/trugolf-golfzon>: The WAVE works with E6 Connect (not Open Connect) *(a report, not confirmed)*
-
-### GolfJoy GDS / GR / Spica
-
-**Not supported yet.** Models: GolfJoy GDS Pro (GDS Plus), GolfJoy GR2, GolfJoy GR3, GolfJoy GR3 Pro, GolfJoy Spica 3. Catalogue id: `golfjoy`.
-
-GolfJoy units reach GSPro through GSPro's own built-in connection over a fixed private network link, which cannot be pointed at this game. GolfJoy had an Open API route before that; whether it still works is not known.
-
-Sources:
-
-- <https://www.golfjoy.com/pages/gspro-native-support-for-golfjoy-launch-monitors>: GolfJoy's guide to the native GSPro connection
-- <https://gspro.gitbook.io/gspro-knowledge-base/troubleshooting-and-support/how-to-clear-gspro-connect-settings.md>: GolfJoy is its own interface inside GSPro Connect
 
 ### VTrack
 
@@ -953,6 +1068,18 @@ Sources:
 | THAT LOOKS WRONG (after the test ball) | The numbers are not a golf shot: usually units. A speed about half of what you expect means metres per second. | Start the game with `BIRDIE_SPEED_SCALE=2.23694`, or fix the unit in the connector. |
 | The MLM2PRO connector says "GSPRO API Window Not Found" | With a local address it looks for GSPro's own window first. | Give it this PC's network address instead of 127.0.0.1. |
 
+For an OpenLaunch NOVA, which the game connects to by itself (GSPro being open does not matter to it):
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| SEARCHING FOR YOUR NOVA... | The game is asking the network for a NOVA. | Wait a few seconds. The NOVA must be on, and on the same network as this PC. |
+| NO NOVA FOUND YET | Nothing answered for 12 seconds. The NOVA is off or still starting, it is on another network (a guest network counts as another), the router does not pass discovery between its devices, or Windows Firewall drops the answers. The game cannot tell these apart. It keeps searching. | Check the NOVA and the network. Or type the NOVA's address in the wizard (your router's list of devices shows it): that needs no discovery. |
+| THIS PC CANNOT SEARCH THE NETWORK | The game could not open a socket to search with; the reason is shown. | Type the NOVA's address in the wizard. |
+| FOUND 2 NOVAS | More than one answered. | Choose yours in the wizard. The choice is remembered. |
+| FOUND IT, BUT IT DID NOT ANSWER / NO NOVA AT THAT ADDRESS YET | The NOVA was found (or an address was typed) and the connection to it did not open; the reason is shown. | The game keeps trying by itself. For a typed address, check it. |
+| THE NOVA DISCONNECTED | The connection was open and closed. | Check the NOVA is still on. The game goes back to it by itself, and searches the network again if its address changed. |
+| CONNECTED, BUT NO SHOT YET | The connection is open and no shot has arrived for 20 seconds. | Check the NOVA is ready and hit a full shot. This connection is untested on a real NOVA: if nothing ever arrives, please report it. |
+
 ## Open Connect conformance
 
 The specification is <https://gsprogolf.com/GSProConnectV1.html>. It gives one example message and three reply codes; it says nothing about framing, heartbeats, units or when the player information is sent. What real connectors send and expect was read from their source. Only protocol facts were taken, never code.
@@ -989,10 +1116,33 @@ Open questions, not changed:
 
 - The exact Message text of GSPro's 200 reply is not in the specification. The game sends "Shot received successfully" (the specification's description of code 200); two connectors' sources suggest GSPro says "Ball Data received". No connector that was read depends on it.
 - Whether GSPro answers heartbeats is disputed. The game does ("Heartbeat OK"); no connector that was read is harmed by it.
-- Codes 202 ("GSPro ready") and 203 ("GSPro round ended") are not in the specification and are not sent.
+- Codes 202 and 203 are outside the published specification. For the standalone Square Golf connector (`SquareGolf`), Sim Clash sends `202 Ready` about two seconds after acknowledging a shot. This asks Square to resume ball acquisition with the same club.
 - The game sends Club PT only when the player picks the putter. Connectors that switch a launch monitor into a putting mode on PT (Square, PiTrac, the MLM2PRO connector's webcam putting) are therefore never told that the ball is on the green.
 - Units "Meters" is not handled: ball speed is taken as mph whatever Units says. BIRDIE_SPEED_SCALE corrects a connector that sends metres per second.
 - The game accepts more than one connector at a time; GSPro reportedly accepts one.
+
+## The OpenLaunch NOVA: a direct connection
+
+**Untested on a real NOVA.** Nobody has hit a ball with a NOVA into this game. What follows was built from OpenLaunch's developer guide (<https://github.com/OpenLaunchLabs/nova-developer-guide>, Apache-2.0) and tried only against a stand-in written from that guide (`test/helpers/fake-nova.js`). Only facts were taken from the guide, never code, and its Python examples were read, not run.
+
+What the guide says, and what the game does with it:
+
+- The NOVA is the server. It announces the service `_openapi-nova._tcp.local.` by mDNS, with its name ("NOVA" and its serial number), address, port (TCP 2921 by default) and a few facts about itself (model, manufacturer, serial, version). The game asks the network for that service (`lib/mdns.js`, a small DNS-SD browser on Node's own `dgram`: no added dependency) and connects **out** to what answers (`lib/nova.js`). Nothing has to be typed anywhere.
+- To every client that connects, the NOVA pushes each shot as one JSON object in GSPro Open Connect shape (`DeviceID`, `Units`, `ShotNumber`, `APIversion`, `BallData` with `Speed` in mph, `SpinAxis`, `TotalSpin`, `HLA`, `VLA`, and `ShotDataOptions`). The game hands each object to the Open Connect server's own reader (`oc.inject` in `lib/openconnect.js`), so a NOVA's shot is read, checked and played exactly like a connector's: the same shot view, the same test ball in the wizard, the same "that looks wrong" hints, the same games. It is tagged `source: 'nova'`.
+- Objects usually end with a newline, which the guide does not promise, so they are framed by JSON boundaries: a line that is one object is taken as it is; otherwise objects are cut by brace depth, with strings respected.
+- The interface is receive-only. The game never writes to the NOVA, not even the reply a connector gets.
+- The NOVA also offers a WebSocket interface (`_openlaunch-ws._tcp.local.`, port 2920). The game does not use it.
+
+When things are not simple:
+
+- **Several NOVAs answer.** The game does not guess: the wizard lists them by name and serial number, and the choice is remembered (`POST /api/connect/nova { pick }`).
+- **Nothing answers.** Some routers do not pass discovery between their devices, and guest networks never do. The wizard then takes the NOVA's address as typed (`POST /api/connect/nova { manual: "192.168.1.50" }`, port 2921 unless one is added): that needs no discovery. It is remembered too; SEARCH AGAIN forgets it.
+- **The connection drops.** The game tries the same address again after 1, 2, 5, then every 10 seconds. After two failures in a row it also searches the network again, and follows the NOVA if its address changed.
+- **Windows Firewall.** No new question is expected: Windows asks about a program once, the first time it listens, and the game has listened (on its Open Connect port) since its first start. The connection to the NOVA is outgoing and is not affected. The search is: if that first question was answered with anything but Allow, Windows may drop the NOVA's answers. The fix is Windows Security > Firewall > Allow an app through firewall (tick Private for the game), or typing the address. This was reasoned from how Windows Firewall is documented to behave, not observed: the PC this was written on has it switched off.
+
+What the game trusts: nothing the NOVA says. It connects only to an address that came from discovery of that service on one of this PC's own networks (or in a private address range), or to one the player typed; never to a public address named by a discovery answer. It holds at most 1 MiB of unfinished stream and takes no object over 64 KiB. What arrives is only ever parsed as JSON, and its numbers go through the same checks as a connector's. The search listens on the mDNS port (UDP 5353, shared with other programs) and on one port of its own per network adapter; it answers no questions and announces nothing. The client runs only while the NOVA is the chosen launch monitor.
+
+Not known: whether a real NOVA's messages match the guide's simulator in every field, whether it sends anything but shots on this port (the simulator does not), whether its announcements carry everything in one answer (the browser asks again for what is missing), and how it reports a putt.
 
 ## Direct connections: roadmap
 
@@ -1000,20 +1150,20 @@ Open questions, not changed:
 
 Yes, in part. GSPro Connect is a set of device drivers: for each launch monitor it knows how to find the unit and read its shots. An open-source project can do the same for units whose protocol is published or already has an open-source implementation, and for the open-source launch monitors. It cannot for units that sit behind a maker's SDK licence, an NDA or encryption. Two things are worth knowing first. One: an open-source tool of this kind already exists. flighthook (MIT / Apache-2.0) talks to the Mevo+ family, the Garmin R10 and the Square Omni directly and forwards their shots as an Open Connect client to any address, so working with it is cheaper than rebuilding it. Two: the game's Foresight bridge already is a direct connection of the modest kind, built from what the maker's own connector does in the open.
 
-Recommended order. No device driver has been written yet.
+Recommended order. One of these is written and waits for a test on a real unit (the OpenLaunch NOVA, above). No other device driver has been written yet.
 
 | # | Family | Realistic for an open-source project | Approach |
 | --- | --- | --- | --- |
 | 1 | Uneekor (EYE XO, XO2, EYE MINI, EYE MINI LITE, QED) | yes | The VIEW watcher that already ships with the game: test it, then show its status in the game |
 | 2 | PiTrac and OpenFlight (open-source launch monitors) | yes | Nothing to build: test and document |
-| 3 | OpenLaunch NOVA | yes | A built-in reader of its published local API |
+| 3 | OpenLaunch NOVA | yes | Written, not yet tested on a real unit: a built-in reader of its published local API (lib/nova.js) |
 | 4 | Garmin Approach R10 | yes | A local listener for the Garmin Golf app's E6 Connect setting (TCP 2483), later Bluetooth |
 | 5 | Webcam putting | yes | A local HTTP listener for cam-putting-py (port 8888) |
 | 6 | Foresight GC2 | maybe | Read the GC2's text protocol over USB or a Bluetooth serial port |
 | 7 | FlightScope Mevo+ / Mevo Gen2 / Xi | maybe | Use flighthook; a built-in driver only if it proves necessary |
 | 8 | Square Omni | maybe | Use flighthook; a built-in Bluetooth driver later |
 | 9 | Rapsodo MLM2PRO | no | Stay with the community connectors |
-| 10 | SkyTrak / SkyTrak+ | no | Stay with OpenSkyPlus |
+| 10 | SkyTrak / SkyTrak+ | no | Stay with the community connectors (Rela, OpenSkyPlus2) |
 | 11 | Foresight GC3 / GCQuad / GCHawk / Bushnell Launch Pro (direct) | no | Stay with the Foresight bridge |
 | 12 | Garmin R50, Full Swing KIT, TrackMan, ProTee VX, GolfJoy, VTrack, TruGolf, Uneekor (direct to the unit) | no | None |
 
@@ -1026,7 +1176,7 @@ Recommended order. No device driver has been written yet.
 - <https://docs.pitrac.org/software/simulator-integration/>
 - <https://github.com/open-flight/openflight/blob/main/docs/using/simulator/gspro.md>
 
-**3. OpenLaunch NOVA.** OpenLaunch documents a receive-only local API: JSON over TCP and WebSocket, found by mDNS. The developer guide and examples are Apache-2.0. Port numbers and the message schema still have to be read from the guide.
+**3. OpenLaunch NOVA.** OpenLaunch documents a receive-only local API: JSON over TCP and WebSocket, found by mDNS. The developer guide and examples are Apache-2.0. The game now finds a NOVA by mDNS (_openapi-nova._tcp), connects to its TCP port (2921) and reads each shot, which arrives in Open Connect shape. It was tried against a stand-in written from the guide, never against a real NOVA. Missing: one NOVA owner to hit a ball with it.
 
 - <https://github.com/OpenLaunchLabs/nova-developer-guide>
 
@@ -1060,8 +1210,9 @@ Recommended order. No device driver has been written yet.
 - <https://raw.githubusercontent.com/springbok/MLM2PRO-GSPro-Connector/main/src/bluetooth/mlm2pro_device.py>
 - <https://github.com/Duwaynef/MLM2PRO-BT-APP>
 
-**10. SkyTrak / SkyTrak+.** No SDK and no open implementation of the wire protocol. The only route is a closed-source plug-in that loads inside SkyTrak's own app.
+**10. SkyTrak / SkyTrak+.** No SDK and no open implementation of the wire protocol. The connectors that exist are closed source: Rela, a program of its own, and OpenSkyPlus2, a plug-in that loads inside SkyTrak's own app. A built-in driver would have nothing open to build on.
 
+- <https://docs.rela.golf/rela/faq/>
 - <https://openskyplus2.github.io/OpenSkyPlus2/FAQs-OpenSkyPlus2.html>
 
 **11. Foresight GC3 / GCQuad / GCHawk / Bushnell Launch Pro (direct).** No public SDK and no open protocol. Foresight's SDK is licensed to partners. The bridge, which uses the owner's own GSPro connector, is the way in.
@@ -1082,7 +1233,7 @@ Recommended order. No device driver has been written yet.
 
 ### The catalogue
 
-`lib/launch-monitors.json` is the data, self-contained (the README and the website read the same file); `lib/launch-monitors.js` is its loader and shape check. Per device: `id`, `brand`, `name`, `models`, `tier` (`tested` / `expected` / `community` / `unsupported`), `route` (`open-connect` / `foresight-bridge` / `none`), `address` (`local`: the connector runs on this PC; `lan`: it is given this PC's network address), `connector` (`name`, `url`, `license`), `alternatives`, `needs`, `steps` (each at most 64 characters: they are read from the hitting mat), `settings` (`label`, `value` with `{address}` and `{port}`), `notes`, `sources` (`url`, `note`, `confirmed`), and `why` when it is not supported. Also `generic` (the instructions for a connector that is not listed), `conformance` and `roadmap`, which this document prints.
+`lib/launch-monitors.json` is the data, self-contained (the README and the website read the same file); `lib/launch-monitors.js` is its loader and shape check. Per device: `id`, `brand`, `name`, `models`, `tier` (`tested` / `expected` / `community` / `unsupported`), `route` (`open-connect` / `foresight-bridge` / `nova`: the game connects to the device by itself / `none`), `address` (`local`: the connector runs on this PC; `lan`: it is given this PC's network address), `connector` (`name`, `url`, `license`), `alternatives`, `needs`, `steps` (each at most 64 characters: they are read from the hitting mat), `settings` (`label`, `value` with `{address}` and `{port}`), `notes`, `sources` (`url`, `note`, `confirmed`), `why` when it is not supported, and optionally `guide` (a `download` button on a step, a `warning`, and `checks`: steps the game ticks by itself when it sees a program `running` or `closed`, a connection `connected`, or the device `found` on the network). Also `generic` (the instructions for a connector that is not listed), `conformance` and `roadmap`, which this document prints.
 
 After changing it: `node tools/arcade-dev/launch-monitors-doc.mjs --write`. `test/launch-monitors.test.js` fails while this file is stale.
 
@@ -1094,25 +1245,35 @@ After changing it: `node tools/arcade-dev/launch-monitors-doc.mjs --write`. `tes
 | `GET /api/connect/status` | Everything about the connection in one call, below. Also sent as the `connect` event on `/events` whenever it changes. |
 | `POST /api/connect/device { id }` | Remember the chosen launch monitor: a catalogue id, `other` (not listed) or `none` (no launch monitor). `null` forgets it. Kept in `<data dir>/launch-monitor.json`. Answers the status. |
 | `POST /api/connect/probe { on }` | Hold swings for the wizard's test ball: while on, every swing (launch monitor or `/api/test-shot`) is shown in the status (`probe.shot`) and played in no game, not recorded in the bag. Lets go by itself after 2 minutes unless renewed. Answers the status. |
+| `POST /api/connect/nova { pick }` or `{ manual }` | Only while the chosen launch monitor is one the game connects to by itself (the NOVA): `pick` is the `key` of one of `nova.devices`; `manual` is an address to connect to instead of searching (`"192.168.1.50"`, `"192.168.1.50:2921"` or a host name), `null` to search again. Both are kept with the choice. Answers the status; 400 with `code` `NOT_NOVA`, `BAD_PICK` or `BAD_ADDRESS`. |
 
 ```js
 // GET /api/connect/status
 { ok: true, now, port: 921,
   state: 'blocked' | 'waiting' | 'connected' | 'ready',     // the status light
-  connected, source: 'open-connect' | 'foresight' | null, ready,
+  connected, source: 'open-connect' | 'foresight' | 'nova' | null, ready,
   listener: { state: 'starting' | 'listening' | 'port-in-use' | 'error', listening, holder: 'loopback' | 'wildcard' | null,
               holderName: 'GSPconnect' | null, error, since },   // holderName: the program on the port (Windows)
   clients: [{ address, local, deviceId, connectedAt, lastMessageAt, messages, shots, heartbeats }],
   everConnected, connectedAt, lastDisconnectAt, lastMessageAt,
   shots, lastShot: { seq, at, source, device, speedMph, vla, hla, totalSpin, spinAxis, check: { ok, issues: [{ id, text }] } },
   foresight: { state, mode, active, idleReason, port, connections, shots, lastShotAt, lastError } | null,   // the bridge (docs/foresight-bridge.md)
+  nova: null |                                                 // only while the chosen launch monitor is on the 'nova' route (lib/nova.js)
+    { on, state: 'searching' | 'not-found' | 'no-discovery' | 'choose' | 'connecting' | 'unreachable' | 'connected',
+      untested: true, searching, searchingForMs,
+      devices: [{ key, name, serial, model, maker, version, address, port }],   // what answered the search
+      picked, manual,                                          // the remembered choice; the typed address in force
+      device: { key, name, serial, address, port, manual } | null,   // the one in use
+      connected, connectedAt, messages, shots, everConnected, lastConnectedAt, lastDropAt, attempts,
+      lastError: { id, text, at } | null, discovery: { ok, reason }, totals },
   chosen: true, device: { id, name, brand, tier, route, address } | null, chosenAt,
   probe: { on, shot: <like lastShot> | null },
   addresses, lanAddress,
-  cause: { id, title, help } | null }   // the likely reason nothing is connected, or nothing is arriving
+  cause: { id, title, help } | null,   // the likely reason nothing is connected, or nothing is arriving
+  guide: { checks: [{ step, ok }] } | null }   // a guided device's steps the game can see done (ok: true, false, or null when it cannot tell)
 ```
 
-`cause.id`: `port-in-use`, `port-error`, `starting`, `no-connector`, `firewall`, `dropped`, `no-shots`, and for the Foresight route `foresight-off`, `foresight-port`, `foresight-no-connector`, `foresight-error`, `foresight-waiting`.
+`cause.id`: `port-in-use`, `port-error`, `starting`, `no-connector`, `firewall`, `dropped`, `no-shots`, for the Foresight route `foresight-off`, `foresight-port`, `foresight-no-connector`, `foresight-error`, `foresight-waiting`, and for the NOVA route `nova-off`, `nova-searching`, `nova-not-found`, `nova-no-discovery`, `nova-choose`, `nova-connecting`, `nova-unreachable`, `nova-manual-failed`, `nova-dropped`, `nova-no-shots`.
 
 At boot the hub first checks whether another program already answers on `127.0.0.1` at the port (GSPro's Open API does): Windows would otherwise let the game listen on every address and still hand the local connections to the other program, with no error at all. A taken port is reported, retried every 3 seconds and taken over without a restart.
 
@@ -1136,6 +1297,8 @@ ConnectWizard.overlay({ fetchJson, audio, events, onDone });   // full screen ov
 
 Screens: **SELECT YOUR LAUNCH MONITOR** (brands, then models, each with its tier; I DON'T HAVE ONE; MINE ISN'T LISTED), **GET CONNECTED** (that device's steps one at a time, the values to type, the status light, the Foresight bridge's panel for a Foresight unit), **HIT A BALL** (waits for one real shot and shows its speed, launch, direction and spin: "WE SEE YOU: 142 MPH", with a "that looks wrong" hint when the numbers are not a golf shot), **YOU'RE OFF TO THE RACES** (on to the main menu). A unit that is not supported gets a screen that says why and offers test swings.
 
+For the NOVA, GET CONNECTED follows the game's own search instead of a connector: the status light reads SEARCHING FOR YOUR NOVA..., then FOUND: and its name with a tick (the first step ticks with it), then CONNECTED; the wizard offers HIT A BALL as soon as the connection is open. When several NOVAs answer it lists them to choose from, and when none does it says what to check and shows a field for the NOVA's address. This uses the same ticks as a guided device (`guideOf`, `ticksIn`), with `novaIn(status, deviceId)` for the list and the field.
+
 ### The first-run rule
 
 The wizard is due when `GET /api/connect/status` answers `chosen: false` and `connected: false`. Choosing anything in it (a device, MINE ISN'T LISTED, I DON'T HAVE ONE) posts `/api/connect/device`, so `chosen` is true from then on and the wizard does not come back by itself; SETTINGS > LAUNCH MONITOR runs it again. The shell (`public/arcade/shell.js`) mounts it on its `connect` screen, which is a menu screen, so swings are already dropped there; the wizard holds its own test ball as well (`/api/connect/probe`), so it also works with no shell around it (`?connect=1` on the simulator opens it as an overlay).
@@ -1147,3 +1310,5 @@ node tools/arcade-dev/fake-connector.mjs --port <the server's Open Connect port>
 ```
 
 connects like a real connector, says the monitor is ready, sends heartbeats and one specification-shaped shot. `--port` is required: it must never be pointed at a game somebody is playing.
+
+For the NOVA route there is no such tool in this project. The tests use a stand-in (`test/helpers/fake-nova.js`: a TCP server on this PC that pushes the guide's shot message) with discovery replaced by a function; `test/mdns.test.js` tries the real search against a responder of its own on this PC's multicast. OpenLaunch's developer guide ships a simulator of its own; this project has not run it.

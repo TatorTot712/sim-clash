@@ -247,7 +247,7 @@ test('events are played once, in order, by seq', () => {
 
 test('the chest names balls from the catalogue and still shows one it has never heard of', () => {
   const cat = [{ id: 'fireball', name: 'Fireball', emoji: '🔥', rarity: 'epic', kind: 'ball', color: '#ff3d14' }, { id: 'gust', name: 'Gust', rarity: 'rare', kind: 'trick' }];
-  assert.deepEqual(ballInfo('fireball', cat), { id: 'fireball', name: 'Fireball', emoji: '🔥', rarity: 'epic', kind: 'ball', color: '#ff3d14' });
+  assert.deepEqual(ballInfo('fireball', cat), { id: 'fireball', name: 'Fireball', emoji: '🔥', rarity: 'epic', kind: 'ball', color: '#ff3d14', effect: 'FLIES A THIRD FARTHER, THEN A LONG ROLL' });   // v5:clarity what it does to your shot (ball-effects.js)
   assert.equal(ballInfo('gust', cat).kind, 'trick');
   assert.equal(ballInfo('rocket', [{ id: 'rocket', name: 'Rocket', color: 16734751 }]).color, '#ff5a1f');   // lib/arcade.js gives the trail colour as a number
   assert.equal(ballInfo('x', [{ id: 'x', color: 0x00ff00 }]).color, '#00ff00');

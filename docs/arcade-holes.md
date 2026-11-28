@@ -31,7 +31,7 @@ exports a `stage`.
 | 12 | Summit Express (`summit-express`) | `osm-node-9900000000012.json` | extra 12, **rocket hole** | alpine, day | par 5, 700 yd, 70 m up | 10 to 22 | safe: The Snow Zigzag; risky: Leap the Crevasse; rocket: The Express | Rocket par 5 up a mountain: the headwall, a hanging valley, a crevasse, the summit. |
 | 21 | Bullseye Bay (`bullseye-bay`) | `osm-node-9900000000021.json` | tiebreak 1 | tropical, day | par 3, 115 yd, 27 m down | 4 to 12 |  | Sudden death from the caldera rim: one ball each at a bullseye in the bay. |
 | 22 | Thunder Dome (`thunder-dome`) | `osm-node-9900000000022.json` | tiebreak 2 | stadium, night | par 3, 140 yd, 11 m down | 0 to 6 |  | Sudden death under the lights. Out of the tunnel, 140 yards, a full house. |
-| 23 | Ice Pick (`ice-pick`) | `osm-node-9900000000023.json` | tiebreak 3 | alpine, golden | par 3, 105 yd, 40 m down | 5 to 14 |  | Sudden death off the summit: 40 metres straight down onto a bullseye on the ice. |
+| 23 | Ice Pick (`ice-pick`) | `osm-node-9900000000023.json` | tiebreak 3 | alpine, golden | par 3, 105 yd, 40 m down | 5 to 14 |  | Sudden death off the summit: 131 feet straight down onto a bullseye on the ice. |
 | 100 | Arcade Classics (`arcade-classics`) | `osm-node-9900000000100.json` | (legacy, not on the tour) | | stages 1 to 3 as holes 1 to 3 on one piece of ground | | | |
 <!-- STAGE-TABLE:end -->
 
@@ -346,6 +346,13 @@ holes-c's three stages, as built and playtested:
   208 to 233 yd). A drive of about 146 mph or more carries both and runs onto the green;
   a stock 3-wood or hybrid at the flag is wet, an iron is in the sand. Left fairway 48 m
   wide (safe), right fairway 36 m (shorter, the oasis beyond it catches a 20 degree slice).
+  The Rocket route: the escarpment behind the green and the city wall behind the Upper
+  Court are sheer (the whole rise inside 4 m of ground), and the court is 96 m deep. A
+  Rocket too long for the court flies into the wall, comes off it downward and stops on
+  the court; one too short of the lip drops behind the green. A face that leans throws a
+  ball back the way it came: keep a face on a Rocket's line sheer, and give it 50 m of
+  soft ground at its foot. Frostbite Ridge's icefall, cirque and headwall are built the
+  same way, with a mown snowfield on top of the headwall.
 - **Midnight Mile** (par 5, 548 yd, 542 straight). Rooftop tee, a 60 m boulevard, the
   canal 28 m wide all down the left, opening into a basin short left of the green. The
   straight line from tee to flag is mown and dry all the way (the basin's quay is 12 m

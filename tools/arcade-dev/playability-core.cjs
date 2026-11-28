@@ -6,6 +6,7 @@ const path = require('path');
 const { Game } = require('../../lib/game');
 const { PLAY_ASSIST, FAMILIES, launchOf, trySwing, lieReport } = require('../../lib/playability');
 const { COURSES, buildCourse } = require('../arcade-holes/courses.js');
+const { SURFACES } = require('../../lib/physics');   // hard: where a ball can rest on a hard face
 
 const NEAR_M = 15;            // "near" a cliff or a wood
 const CLIFF_SLOPE = 0.8;      // rise over run: ground this steep is a cliff face
@@ -74,6 +75,9 @@ function sampleSpots(g, step = 12) {
       const x = x0 + i * fine, y = y0 + j * fine;
       const lie = g.surfaceAt(x, y);
       if (lie === 'water' || lie === 'ob' || lie === 'green' || lie === 'bunker') continue;
+      // hard: a rock face, a roof or a deck a ball cannot rest on (lib/physics.js: steeper than
+      // its rolling resistance holds, 5/7 g * slope > roll) is no resting spot
+      if (SURFACES[lie] && SURFACES[lie].hard && slope(x, y) * (5 / 7) * 9.81 > SURFACES[lie].roll) continue;
       const n = near(x, y);
       if (!(i % 2 === 0 && j % 2 === 0) && !n.cliff && !n.woods) continue;
       spots.push({ x, y, lie, cliff: n.cliff, woods: n.woods });
@@ -139,6 +143,9 @@ function auditStage(id, { assist = false, step = 12, spots = null } = {}) {
       for (const f of BASE_CLUBS) for (const duffed of [false, true]) {
         const r = trySwing(ctx, s, launchOf(f, duffed), 0, A ? A.physics : null);
         out.bunkerSwings++;
+        // hard: a ball that left the sand and came back off a rock face or a wall did let go
+        // (a driver out of a bunker under Pharaoh's Gate's escarpment comes back off it)
+        if (r.sim.events.some((e) => e.hard && e.wall)) continue;
         if (r.totalYd < 3) out.bunkerUnder3++;
         if (r.totalYd < 10) out.bunkerUnder10++;
         if (out.bunkerMinYd === null || r.totalYd < out.bunkerMinYd) out.bunkerMinYd = +r.totalYd.toFixed(1);

@@ -177,7 +177,9 @@ const props = [
   sakura(-15, -12, 8, 45), sakura(15, -12, 7.5, 225), sakura(-30, -24, 9, 10), sakura(31, -22, 8.5, 190), sakura(0, -30, 9, 90), sakura(22, 8, 7, 330),
 
   // --- the waterfall, the Pagoda Lawn and the great pagoda on top of it
-  face('waterfall', 32, 138.5, 48, 32, 60), face('waterfall', -50, 138.5, 46, -50, 60),
+  // (the east fall stands in close to the Great Falls, so a Rocket a few degrees right of the
+  // line goes into falling water too: hard rock there threw it back into the koi pond)
+  face('waterfall', 14, 141, 48, 14, 60), face('waterfall', -50, 138.5, 46, -50, 60),
   P('pagoda', 46, 166, 30, 185), face('torii', -2, 181, 11, -2, 100), face('statue', -44, 170, 7, -2, 161),
   lantern(-34, 148, 2.6), lantern(30, 148, 2.6), lantern(-36, 174, 2.6), lantern(32, 178, 2.6), lantern(-16, 179, 2.6), lantern(12, 179, 2.6),
   sakura(-48, 156, 9, 30), sakura(-40, 184, 8, 200), sakura(34, 188, 9, 110), sakura(58, 150, 8, 60), sakura(20, 192, 8.5, 20), sakura(-22, 192, 9, 250),
@@ -213,6 +215,12 @@ const props = [
   P('windmill', 150, 90, 14, 250),
   // --- overhead
   P('bird-flock', -88, 80, 8), P('bird-flock', 79, 158, 8), P('cloud', -120, 250, 24), P('cloud', 130, 260, 24), P('balloon', -110, 150, 20), P('balloon', 130, 60, 20),
+  // --- the Great Falls themselves, straight behind the flag between the two side falls, set
+  // into the foot of the cliff (their pool at the side falls' level): the ROCKET route goes into
+  // their falling water (lib/hard-surfaces.js waterCurtains: behind a fall's sheet the cliff is a
+  // curtain, not rock) and comes down it onto the collar. (Last in the list, so no other
+  // prop's id moves.)
+  { ...face('waterfall', -3.7, 144, 74, -3.7, 0), z: 3 },   // (74 m: the whole cliff)
 ].filter((p) => L.FLOATING_PROP_KINDS.includes(p.kind) || p.kind === 'bridge' || (!onPlay(p.x, p.y) && offLine(p.x, p.y, L.SLIM_PROP_KINDS.includes(p.kind) ? 6 : 9)));
 
 // ---- gadgets (docs/gadgets.md): what a swing can hit
@@ -277,7 +285,8 @@ module.exports = {
     { at: [22, 120], kind: 'water', what: 'the koi pond right of the green' },
     { at: across(KOI, 28).mid.map(L.round2), kind: 'water', what: 'the koi pond at the foot of the great fall, right of the flag' },
     { at: across(LOTUS, 170).mid.map(L.round2), kind: 'water', what: 'the lotus pond left of the green' },
-    { at: [44, 56], kind: 'water', what: 'the tea pond' },
+    { at: [48.7, 54.3], kind: 'water', what: 'the tea pond' },
+    { at: [44, 56], kind: 'wood', what: 'the tea pond bridge (a deck: a ball bounces off it)' },
     { at: [0, 82], kind: 'rough', what: 'short of the koi pond on the line' },
     { at: [0, 105.8], kind: 'rough', what: 'the bank between the koi pond and the green' },
     { at: [-18, 95], kind: 'fairway', what: 'the dry way in' },
@@ -286,7 +295,8 @@ module.exports = {
     { at: [-12, 116], kind: 'green', what: 'the safe half of the green' },
     { at: [9, 64], kind: 'bunker', what: 'a stepping stone short of the koi pond' },
     { at: [-40.5, 93], kind: 'bunker', what: 'a stepping stone left of the path' },
-    { at: [-50, 146], kind: 'rough', what: 'the waterfall cliff' },
+    { at: [-30, 146], kind: 'rock', what: 'the waterfall cliff between the falls (drawn as rock, plays as rock)' },
+    { at: [-2, 145], kind: 'rough', what: 'behind the Great Falls\' falling water (a curtain, not rock)' },
     { at: [-70, 20], kind: 'rough', what: 'a wide miss left' },
     { at: [190, 100], kind: 'ob', what: 'over the eastern hills' },
   ],

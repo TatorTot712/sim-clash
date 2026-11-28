@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Golfer lab</title>
+<!-- A developer page (not linked from the game): one rival's 3D model on a flat lawn, to look at
+     its swing frame by frame. ?id=buzz&kind=full&aim=0   window.lab drives it:
+       lab.view(t, cam)   put the swing at t seconds (null: address) and draw it from 'dtl' (down
+                          the line, the game's camera), 'face' (face on), 'iso' or 'close'
+       lab.info()         what was measured on the clip -->
+<style>html,body{margin:0;height:100%;background:#16202b;overflow:hidden}canvas{display:block}#hud{position:fixed;left:8px;top:8px;color:#fff;font:12px/1.3 monospace;white-space:pre;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">
+  { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { Golfer, SWINGS, routinePlan } from '/render/golfer.js';
+
+const q = new URLSearchParams(location.search);
+const id = q.get('id') || 'buzz', kind = q.get('kind') || 'full', aimDeg = +(q.get('aim') || 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fc4ee);
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 500);
+scene.add(new THREE.HemisphereLight(0xdcefff, 0x4d7a3a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
+sun.position.set(-6, 10, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 40 });
+scene.add(sun);
+const lawn = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x4f9a3c, roughness: 1 }));
+lawn.rotation.x = -Math.PI / 2;
+lawn.receiveShadow = true;
+scene.add(lawn);
+// the ball at the origin (sim 0,0), at its real size, and the target line
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.02135, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }));
+ball.position.set(0, 0.02135, 0);
+ball.castShadow = true;
+scene.add(ball);
+const rad = aimDeg * Math.PI / 180, aim = new THREE.Vector3(Math.sin(rad), 0, -Math.cos(rad));
+const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.01, 0), aim.clone().multiplyScalar(30).setY(0.01)]), new THREE.LineBasicMaterial({ color: 0xffe14a }));
+scene.add(line);
+
+const golfer = new Golfer({ scene, groundAt: () => 0 });
+// &old=1: the figure as it was before v6.2 (the clip alone: no life layers, no contact shadow), for comparisons
+if (q.get('old') === '1') { golfer.lifeOn = false; golfer.legacy = true; if (golfer._shadow) { golfer._shadow.removeFromParent(); golfer._shadow = null; } }
+const ok = await golfer.show(`/arcade/rivals/${id}/golfer.glb`, { x: 0, y: 0, aimDeg, kind, distM: q.get('dist') ? +q.get('dist') : NaN });   // v6.2 &dist=<m>: the stroke for that distance
+const hud = document.getElementById('hud');
+const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), aim);   // to the golfer's side of the line
+const CAMS = {
+  dtl: () => [aim.clone().multiplyScalar(-7).add(new THREE.Vector3(0, 2.3, 0)), aim.clone().multiplyScalar(6).setY(0.9)],
+  game: () => [aim.clone().multiplyScalar(-14).add(new THREE.Vector3(0, 4.6, 0)), aim.clone().multiplyScalar(40).setY(0)],
+  face: () => { const f = golfer.rig.position.clone().setY(0).multiplyScalar(-1).normalize(); return [f.clone().multiplyScalar(4.6).add(new THREE.Vector3(0, 1.25, 0)).add(golfer.rig.position.clone().setY(0).multiplyScalar(0.5)), golfer.rig.position.clone().setY(0).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.95, 0))]; },
+  iso: () => [aim.clone().multiplyScalar(-3.6).addScaledVector(side, -3.2).add(new THREE.Vector3(0, 2.1, 0)), new THREE.Vector3(0, 0.9, 0).add(golfer.rig.position.clone().setY(0).multiplyScalar(0.5))],
+  // v6.2 the game's own camera on a rival's turn (golfer.js GOLFER_CAM full): behind the figure, a step to the ball's side
+  rival: () => { const right = new THREE.Vector3().crossVectors(aim, new THREE.Vector3(0, 1, 0)); return [aim.clone().multiplyScalar(-3.9).addScaledVector(right, 1.15).setY(1.5), aim.clone().multiplyScalar(0.9).addScaledVector(right, -0.5).setY(0.95)]; },
+  close: () => { const f = golfer.rig.position.clone().setY(0).multiplyScalar(-1).normalize(); return [f.clone().multiplyScalar(2.2).add(new THREE.Vector3(0, 1.5, 0)).add(golfer.rig.position.clone().setY(0)), golfer.rig.position.clone().setY(1.45)]; },
+};
+function view(t = null, cam = 'iso') {
+  if (!ok) { hud.textContent = 'no model'; return 'no model'; }
+  const a = golfer.action;
+  a.paused = true;
+  a.time = t == null ? 0 : Math.min(t, a.getClip().duration - 1e-3);
+  golfer.mixer.update(0);
+  golfer._pose(a.time);
+  const [pos, look] = (CAMS[cam] || CAMS.iso)();
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  renderer.render(scene, camera);
+  const m = golfer.asset.m;
+  hud.textContent = `${id} · ${kind} · t ${a.time.toFixed(2)} / ${m.duration.toFixed(2)} s · impact ${golfer.tImpact.toFixed(3)} (miss ${golfer.impactMiss.toFixed(2)}) · top ${m.tTop.toFixed(2)} · ${cam}`;
+  return hud.textContent;
+}
+// v6.2 the figure's life, frame by frame: lab.life(clock, { startAt, cam, state, finishAt, react, watch })
+//   clock     seconds since it was shown (the settle is the first 0.9 s)
+//   startAt   when the backswing starts (the run into it is planned 2.9 s before, as a 'rival' lineup would)
+//   state     'address' | 'finish';  finishAt: when the finish was reached (the relax and the watch)
+//   react     'smug' | 'laugh' | 'sulk' | 'shock' at clock `reactAt`;  watch: [x, y, z] a world point
+function life(clock, { startAt = 4.6, cam = 'iso', state = 'address', finishAt = 0, react = null, reactAt = 0, watch = null } = {}) {
+  if (!ok) return 'no model';
+  const g = golfer;
+  g._clock = Math.min(clock, startAt - 2.9);
+  g._plan = routinePlan(1.4, Infinity, g.manner, 'early');   // as show() plans it
+  g._startAt = null;
+  if (state === 'address' && clock >= startAt - 2.9) g.planRun(startAt);
+  g._finishAt = state === 'finish' ? finishAt : null;
+  g._react = null;
+  if (react) { g._clock = reactAt; g.react(react); }
+  g.watch(watch ? new THREE.Vector3(...watch) : null);
+  g._watchAng = 0;
+  g.viewer = camera;
+  const [pos, look] = (CAMS[cam] || CAMS.iso)();
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  camera.updateMatrixWorld(true);
+  g.poseAt({ clock, state });
+  renderer.render(scene, camera);
+  hud.textContent = `${id} · ${kind} · life ${clock.toFixed(2)} s · ${state} · plan ${g._plan.map((s) => `${s.type}@${s.t0.toFixed(2)}`).join(' ')}`;
+  return hud.textContent;
+}
+window.lab = {
+  view, life, golfer, scene, camera, renderer, SWINGS,
+  info: () => { const m = golfer.asset.m; const v = (p) => [p.x, p.y, p.z].map((n) => +n.toFixed(3)); return { duration: m.duration, tTop: m.tTop, tImpact: golfer.tImpact, handsImpact: m.tImpact, impactMiss: +golfer.impactMiss.toFixed(3), stretch: +golfer._clubStretch.toFixed(3), hands0: v(m.hands0), target: v(m.target), facing: v(m.facing), rightHanded: m.rightHanded, floor: m.floor, headY: m.headY, rig: v(golfer.rig.position), rotY: golfer.rig.rotation.y, ballLocal: v(golfer._ballLocal) }; },
+};
+view(q.get('t') ? +q.get('t') : null, q.get('cam') || 'iso');
+</script>
+</body>
+</html>

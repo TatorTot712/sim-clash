@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const { Game, CLUB_FULL } = require('../lib/game');
 const { simulateShot, YD } = require('../lib/physics');
 const courseLib = require('../lib/course');
+const H = require('../lib/hard-surfaces');   // hard: rock, stone, wood, metal and the set pieces
 const { courseCacheStem, normalizeCourseSource } = require('../lib/course-identity');
 const { missingSceneryLayers } = require('../lib/course-enrichment');
 const L = require('../tools/arcade-holes/lib');
@@ -58,7 +59,7 @@ function assemble(id) {
 const BUILT = Object.fromEntries(IDS.map((id) => [id, assemble(id)]));
 const REPORT = Object.fromEntries(IDS.map((id) => [id, L.validateCourse(BUILT[id].course, { expect: BUILT[id].expect })]));
 
-const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker'];
+const LIES = ['tee', 'fairway', 'green', 'rough', 'bunker', ...require('../lib/hard-surfaces').HARD_KINDS];   // (hard: rock, a roof, a deck are lies too)
 const newGame = (id) => { const g = new Game(); g.setCourse(structuredClone(BUILT[id].course)); return g; };
 const swing = (speed, vla, spin, extra = {}) => ({ Speed: speed, VLA: vla, HLA: 0, TotalSpin: spin, SpinAxis: 0, ...extra });
 const stock = (k, extra = {}) => swing(CLUB_FULL[k].speedMph, CLUB_FULL[k].vla, CLUB_FULL[k].spin, extra);
@@ -78,7 +79,7 @@ function hit(g, launch, label) {
   const r = g.handleShot(launch);
   assert.ok(r, `${label}: the shot was played`);
   assert.ok(LIES.includes(r.lie), `${label}: the ball lies on '${r.lie}'`);
-  assert.equal(g.surfaceAt(r.end.x, r.end.y), r.holed ? 'green' : r.lie, `${label}: the lie is the surface under the ball`);
+  assert.equal(g.surfaceAt(r.end.x, r.end.y, Number.isFinite(r.end.z) ? r.end.z + 0.05 : undefined), r.holed ? 'green' : r.lie, `${label}: the lie is the surface under the ball`);
   for (const v of [r.end.x, r.end.y, r.sim.carryYd, r.sim.totalYd, r.distToPinYd]) assert.ok(Number.isFinite(v), `${label}: finite numbers`);
   if (r.penalty) assert.match(r.note, /Water|Out of bounds/, `${label}: the penalty is explained`);
   return r;
@@ -113,6 +114,23 @@ function holeOut(g, label, maxStrokes = 9) {
   return g.strokes;
 }
 
+// The flick down from a Rocket's shelf: the part wedge whose predicted finish is nearest the cup
+// and dry (a player picks the swing for the distance: the shelf is 90 m deep). -> the shot's result
+function flickDown(g, label) {
+  const h = g.hole, from = { ...g.ball };
+  g.setAimOffset(0);
+  let best = null;
+  for (const k of ['LW', 'SW', 'PW', 'I9']) for (let power = 0.3; power <= 1.001; power += 0.05) {
+    const o = { Speed: CLUB_FULL[k].speedMph * power, VLA: CLUB_FULL[k].vla, HLA: 0, TotalSpin: CLUB_FULL[k].spin, SpinAxis: 0 };
+    const sim = simulateShot({ speedMph: o.Speed, vla: o.VLA, hla: 0, totalSpin: o.TotalSpin, spinAxis: 0 }, from, g.aimDeg, g.surfaceAt,
+      { terrain: g.terrain, pin: { x: h.pin[0], y: h.pin[1] }, trees: g.treeObstacles });
+    if (sim.endSurface === 'water' || sim.endSurface === 'ob' || sim.events.some((e) => e.type === 'water')) continue;
+    const left = sim.holed ? 0 : Math.hypot(h.pin[0] - sim.end.x, h.pin[1] - sim.end.y);
+    if (!best || left < best.left) best = { launch: o, left };
+  }
+  assert.ok(best, `${label}: there is a dry flick down`);
+  return g.handleShot(best.launch);
+}
 // The surfaces along a straight line, one per metre.
 function along(surfaceAt, a, b) {
   const n = Math.ceil(dist(a, b));
@@ -225,7 +243,9 @@ test('holes-a: each course loads into the game: tee, pin, finite ground, trees c
       for (let x = el.minX - 40; x <= el.minX + el.nx * el.cellM + 40; x += 5) {
         const h = g.terrain.h(x, y), gr = g.terrain.grad(x, y);
         assert.ok(Number.isFinite(h) && Number.isFinite(gr.dx) && Number.isFinite(gr.dy), `${id}: terrain at (${x}, ${y})`);
-        lo = Math.min(lo, h); hi = Math.max(hi, h);
+        // (hard: the relief is the ground's, not the top of a castle standing on it)
+        const ground = g.terrain.solids ? Object.getPrototypeOf(g.terrain).h(x, y) : h;
+        lo = Math.min(lo, ground); hi = Math.max(hi, ground);
         assert.ok(['water', 'ob', ...LIES].includes(g.surfaceAt(x, y)), `${id}: a known surface at (${x}, ${y})`);
       }
     }
@@ -234,8 +254,9 @@ test('holes-a: each course loads into the game: tee, pin, finite ground, trees c
     assert.ok(hi - lo > reliefLo && hi - lo < reliefHi, `${id}: dramatic but sane relief (${(hi - lo).toFixed(1)} m)`);
     assert.ok(g.course.trees.length >= 6, `${id}: some trees (they also switch off the renderer's invented horizon band)`);
     assert.equal(g.course.canopy.trees.length, g.course.trees.length);
+    const bare = courseLib.makeSurfaceLookup(g.course, { solids: false });   // hard: the ground, not a set piece beside it
     for (const [x, y] of g.course.trees) {
-      assert.ok(['rough', 'ob'].includes(g.surfaceAt(x, y)), `${id}: tree at (${x}, ${y}) on ${g.surfaceAt(x, y)}`);
+      assert.ok(['rough', 'ob', 'rock'].includes(bare(x, y)), `${id}: tree at (${x}, ${y}) on ${bare(x, y)}`);
       // no tree within 20 m of the straight line from the tee to the flag
       assert.ok(L.distToSegment(x, y, hole.tee[0], hole.tee[1], hole.pin[0], hole.pin[1]) > 20, `${id}: tree at (${x}, ${y}) crowds the direct line`);
     }
@@ -253,7 +274,7 @@ test('holes-a: each course loads into the game: tee, pin, finite ground, trees c
 test('holes-a: props sell each world with the contract\'s kinds, plenty of them, clear of play', () => {
   for (const id of IDS) {
     const { course } = BUILT[id], [hole] = course.holes, want = WANT[id];
-    const surfaceAt = courseLib.makeSurfaceLookup(course);
+    const surfaceAt = courseLib.makeSurfaceLookup(course, { solids: false });   // hard: the ground under the set pieces
     const kinds = new Set(course.props.map((p) => p.kind));
     assert.deepEqual([...kinds].sort(), [...want.props].sort(), `${id}: prop kinds`);
     assert.ok(course.props.length >= 35, `${id}: ${course.props.length} props`);
@@ -263,7 +284,7 @@ test('holes-a: props sell each world with the contract\'s kinds, plenty of them,
       assert.match(p.id, new RegExp(`^${id}/`));
       assert.ok(p.heightM > 0 && Number.isFinite(p.rotDeg));
       if (L.FLAT_PROP_KINDS.includes(p.kind) || L.FLOATING_PROP_KINDS.includes(p.kind)) continue;
-      assert.ok(['rough', 'ob', 'water'].includes(surfaceAt(p.x, p.y)), `${id}: ${p.id} stands on ${surfaceAt(p.x, p.y)}`);
+      assert.ok(['rough', 'ob', 'water', 'rock'].includes(surfaceAt(p.x, p.y)), `${id}: ${p.id} stands on ${surfaceAt(p.x, p.y)}`);   // (hard: rock is open ground)
       const clear = L.SLIM_PROP_KINDS.includes(p.kind) ? 5 : 8;
       assert.ok(L.distToSegment(p.x, p.y, hole.tee[0], hole.tee[1], hole.pin[0], hole.pin[1]) >= clear, `${id}: ${p.id} is clear of the line`);
     }
@@ -279,11 +300,11 @@ test('holes-a: props sell each world with the contract\'s kinds, plenty of them,
   // nothing hidden on the arena: no bunkers, no fairway, one hazard (the ice, a lobe either side of the green)
   assert.deepEqual(course.surfaces.map((s) => s.kind).sort(), ['green', 'tee', 'water', 'water']);
   // Volcano Drop: rocks stand in the lava and falls pour down the crater walls
-  const lavaAt = courseLib.makeSurfaceLookup(BUILT['volcano-drop'].course);
+  const lavaAt = courseLib.makeSurfaceLookup(BUILT['volcano-drop'].course, { solids: false });   // (hard: the lava under the rock, a solid itself)
   const inLava = (kind) => BUILT['volcano-drop'].course.props.filter((p) => p.kind === kind && lavaAt(p.x, p.y) === 'water').length;
   assert.ok(inLava('lava-rock') >= 12 && inLava('lava-fall') >= 4);
   // Frostbite Ridge: ice spires stand in the frozen lake, none anywhere near the hero line
-  const fr = BUILT['frostbite-ridge'].course, iceAt = courseLib.makeSurfaceLookup(fr);
+  const fr = BUILT['frostbite-ridge'].course, iceAt = courseLib.makeSurfaceLookup(fr, { solids: false });   // (hard: the ice under the spire)
   const spires = fr.props.filter((p) => p.kind === 'ice-spire' && iceAt(p.x, p.y) === 'water');
   assert.ok(spires.length >= 6);
   for (const p of spires) assert.ok(L.distToSegment(p.x, p.y, 0, 0, fr.holes[0].pin[0], fr.holes[0].pin[1]) > 20, `${p.id} is wide of the carry`);
@@ -341,7 +362,8 @@ test('Volcano Drop: a rim tee, the Jaws on the line, an island in the lava with 
   // the Jaws: two fangs 34 m higher than the tee, lava in the 21 m gate between them
   for (const [fx, fy] of VOLCANO.fangs) {
     assert.ok(g.terrain.h(fx, fy) - teeH >= 34, `the fang at (${fx}, ${fy}) stands ${(g.terrain.h(fx, fy) - teeH).toFixed(0)} m above the tee`);
-    assert.equal(g.surfaceAt(fx, fy), 'rough', 'a fang is rock, not lava: the renderer would carve a polygon flat');
+    // (hard: rough on its crown, rock where it is steep or a crystal stands on it)
+    assert.ok(g.surfaceAt(fx, fy) === 'rough' || H.isHard(g.surfaceAt(fx, fy)), 'a fang is rock, not lava: the renderer would carve a polygon flat');
   }
   assert.equal(g.surfaceAt(0, 88), 'water');
   let gate = 0;
@@ -450,15 +472,23 @@ test('Volcano Drop: only a Rocket flies over the Jaws', (t) => {
   }
   if (!rocketMods()) return t.skip('lib/arcade.js has no Rocket power-up');
   // a Rocket lob wedge does, and comes down on the island
-  const over = volcanoSwing(stock('LW'), 'Rocket LW over the fang', { at: beyond, rocket: true });
+  // (hard: the crystal crowning the left fang is a solid now: a lob over the very top of it can
+  // clip it, so the line is taken a few metres clear of the crystal, as a player would)
+  const over = volcanoSwing(stock('LW'), 'Rocket LW over the fang', { at: [beyond[0] + 3, beyond[1]], rocket: true });
   assert.equal(over.r.penalty, 0);
   assert.ok(over.land.y > 150 && over.r.distToPinYd < 50, `over the fang: first touch at y ${over.land.y.toFixed(0)}, ${over.r.distToPinYd} yd from the flag (${over.r.lie})`);
+  const clipped = volcanoSwing(stock('LW'), 'Rocket LW over the crystal', { at: beyond, rocket: true }).r;
+  assert.ok(clipped.penalty === 0 || clipped.sim.events.some((e) => e.hard && e.propKind === 'crystal'), 'straight over the crystal: over it, or off it');
   // and at the flag the gate is not in play at all: eight degrees either side is still the island
   for (const k of ['LW', 'SW']) {
     const atFlag = volcanoSwing(stock(k), `Rocket ${k} at the flag`, { rocket: true });
     assert.ok(atFlag.r.lie === 'green' && atFlag.r.distToPinYd < 16, `Rocket ${k}: ${atFlag.r.lie}, ${atFlag.r.distToPinYd} yd`);
   }
-  for (const off of [-8, 6]) assert.equal(volcanoSwing(stock('LW'), `Rocket LW ${off} deg off`, { off, rocket: true }).r.penalty, 0, `${off} deg off line, over a fang, is dry`);
+  // (hard: dry, or it clipped the fang's rock and came off it)
+  for (const off of [-8, 6]) {
+    const r = volcanoSwing(stock('LW'), `Rocket LW ${off} deg off`, { off, rocket: true }).r;
+    assert.ok(r.penalty === 0 || r.sim.events.some((e) => e.hard), `${off} deg off line, over a fang, is dry`);
+  }
   // dead into 12 mph it is a Rocket pitching wedge or 9-iron: there is always a club
   for (const k of ['PW', 'I9']) {
     const into = volcanoSwing(stock(k), `Rocket ${k} into 12 mph`, { rocket: true, wind: [0, 12] });
@@ -497,7 +527,11 @@ test('Frostbite Ridge: a summit tee, the ridge round the lake, the shelf over it
   assert.equal(h(60, 180), 0, 'the ice is level');
   assert.ok(h(pin[0], pin[1]) > 8 && h(pin[0], pin[1]) < 10, 'the green sits on a shelf above the lake');
   assert.ok(h(62, 379) - h(pin[0], pin[1]) > 28, `the cirque floor is ${(h(62, 379) - h(pin[0], pin[1])).toFixed(0)} m above the green`);
-  assert.ok(h(62, 337) - h(62, 322) > 10 && h(62, 440) - h(62, 400) > 30, 'an icefall below the cirque, a headwall behind it');
+  // (both are sheer: 30 m and 50 m up inside 6 m of ground, so a ball that flies into one comes off it downward)
+  assert.ok(h(62, 346) - h(62, 340) > 28 && h(62, 446) - h(62, 432) > 45, 'an icefall below the cirque, a headwall behind it');
+  assert.ok(Math.abs(h(62, 430) - h(62, 370)) < 6, 'and 90 m of floor between them');
+  assert.equal(g.surfaceAt(70, 480), 'fairway', 'a snowfield on top of the headwall');
+  assert.ok(Math.abs(h(70, 480) - h(70, 460)) < 2, 'level ground up there');
   const el = g.course.elevation;
   let top = 0;
   for (const v of el.heights) top = Math.max(top, v);
@@ -545,7 +579,8 @@ test('Frostbite Ridge: a summit tee, the ridge round the lake, the shelf over it
   assert.ok(g.course.props.length >= 120 && g.course.props.length <= 250, `${g.course.props.length} props`);
   assert.ok(count('cabin', (p) => p.x < -120) >= 10 && count('tower') >= 2 && count('balloon') >= 6, 'the village and its festival');
   assert.ok(count('cabin', (p) => p.y < 0) >= 2 && count('launch-ramp') === 1, 'the summit station and the ski jump');
-  assert.ok(count('hut', (p) => g.surfaceAt(p.x, p.y) === 'water') >= 2 && count('boat') === 1, 'fishing huts and a boat on the ice');
+  const bare = courseLib.makeSurfaceLookup(g.course, { solids: false });   // hard: under the hut, a solid itself
+  assert.ok(count('hut', (p) => bare(p.x, p.y) === 'water') >= 2 && count('boat') === 1, 'fishing huts and a boat on the ice');
   assert.ok(count('crowd') >= 6 && count('jumbotron') === 1 && count('grandstand') === 1, 'the green is an event');
   assert.ok(count('waterfall') === 2 && count('castle') === 1 && count('ice-spire', (p) => p.y > 340) >= 6, 'the icefall, the cirque and the castle');
 });
@@ -601,7 +636,9 @@ test('Frostbite Ridge: safe down the ridge for a wedge in, or the hero carry for
   assert.match(r.note, /Water/);
   assert.equal(r.strokes, 2);
   assert.ok(r.end.y < 170 && r.distToPinYd > 150, `dropped on the near shore at (${r.end.x.toFixed(0)}, ${r.end.y.toFixed(0)})`);
-  assert.equal(r.lie, 'rough');
+  // (hard: the relief is never taken on that rock face now (lib/game.js _playable), so with the
+  // assists it is the rough beside it, or the hole's line when that is unplayable too)
+  assert.ok(g.assist ? ['fairway', 'rough'].includes(r.lie) : r.lie === 'rough', r.lie);   // v5:clarity the near shore there is a rock face (65 % of slope): with the play assists the ball goes to the hole's line, on mown ground (lib/game.js)
   assert.equal(hit(newGame(id), swing(125, 14, 3000), 'a 125 mph drive at the flag').penalty, 1);
   // a pull and a push off the safe line are both in play
   for (const offDeg of [-14, -8, 8, 14]) {
@@ -616,7 +653,7 @@ test('Frostbite Ridge: safe down the ridge for a wedge in, or the hero carry for
 test('Frostbite Ridge: only a Rocket reaches the cirque, and the routes hold up in the strongest wind', (t) => {
   const id = 'frostbite-ridge';
   const { stage } = PIECES[id], turn = BUILT[id].course.holes[0].line[1];
-  const inCirque = (g, r) => r.penalty === 0 && r.end.y > 346 && r.end.y < 425 && g.terrain.h(r.end.x, r.end.y) > 38;
+  const inCirque = (g, r) => r.penalty === 0 && r.end.y > 342 && r.end.y < 440 && g.terrain.h(r.end.x, r.end.y) > 38 && g.terrain.h(r.end.x, r.end.y) < 50;
   // no ordinary swing gets up there: even 165 mph at the flag finishes down by the green
   for (const mph of [150, 158, 165]) {
     const g = newGame(id), r = hit(g, swing(mph, 12, 2500), `${mph} mph at the flag`);
@@ -659,10 +696,9 @@ test('Frostbite Ridge: only a Rocket reaches the cirque, and the routes hold up 
     const { g, r } = rocket(launch, `Rocket ${label}`);
     assert.ok(r.sim.carryYd > 385, `a Rocket ${label} drive carries ${r.sim.carryYd} yd`);
     assert.ok(inCirque(g, r), `and comes to rest in the cirque: (${r.end.x.toFixed(0)}, ${r.end.y.toFixed(0)}) at ${g.terrain.h(r.end.x, r.end.y).toFixed(0)} m on ${r.lie}`);
-    assert.ok(r.distToPinYd > 60 && r.distToPinYd < 125, `${r.distToPinYd} yd above the flag`);
-    // from there it is a flick straight down: a half wedge is on or beside the green
-    g.setAimOffset(0);
-    const flick = hit(g, swing(60, 34, 8000), `the flick after a Rocket ${label}`);
+    assert.ok(r.distToPinYd > 60 && r.distToPinYd < 150, `${r.distToPinYd} yd above the flag`);
+    // from there it is a flick straight down: a part wedge is on or beside the green
+    const flick = flickDown(g, `the flick after a Rocket ${label}`);
     assert.equal(flick.penalty, 0);
     assert.ok(flick.distToPinYd < 25, `the flick finishes ${flick.distToPinYd} yd from the flag on ${flick.lie}`);
     assert.ok(holeOut(g, `Rocket ${label}`) <= 4, 'a birdie look, a par at worst');
@@ -680,6 +716,16 @@ test('Frostbite Ridge: only a Rocket reaches the cirque, and the routes hold up 
   // the icefall and is left a chip from behind the green: never a penalty
   const head = rocket(DRIVE, 'Rocket into the wind', [0, top]);
   assert.ok(inCirque(head.g, head.r), `into ${top} mph: (${head.r.end.x.toFixed(0)}, ${head.r.end.y.toFixed(0)})`);
+  // the headwall: a Rocket too long for the floor flies into it and comes down on the floor, not back
+  // over the green (the headwall is sheer; when it leaned it threw the ball 100 m back)
+  for (const [label, launch] of [['142 mph, low', swing(142, 10, 2200)], ['150 mph, low', swing(150, 10, 2200)]]) {
+    const off = rocket(launch, `Rocket ${label}`);
+    assert.ok(off.r.sim.events.some((e) => e.hard && e.wall && e.y > 430), `a Rocket ${label} flies into the headwall`);
+    assert.ok(inCirque(off.g, off.r), `and comes down in the cirque: (${off.r.end.x.toFixed(0)}, ${off.r.end.y.toFixed(0)}) on ${off.r.lie}`);
+  }
+  // the longest of all clears the headwall and is on the snowfield on top of it, in play
+  const over = rocket(swing(165, 10, 2200), 'Rocket 165 mph, low');
+  assert.ok(over.r.penalty === 0 && over.r.end.y > 440 && over.g.terrain.h(over.r.end.x, over.r.end.y) > 90, `the longest is up on top: (${over.r.end.x.toFixed(0)}, ${over.r.end.y.toFixed(0)}) on ${over.r.lie}`);
   const weak = rocket(swing(120, 14, 3000), 'weak Rocket into the wind', [0, top]);
   assert.equal(weak.r.penalty, 0);
   assert.ok(weak.r.distToPinYd < 40 || inCirque(weak.g, weak.r), `the weak one is ${weak.r.distToPinYd} yd from the flag`);

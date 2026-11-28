@@ -1,7 +1,7 @@
 // Wind per hole, the server's side (server.js "v2:wind", lib/arcade-wind.js): a real server
 // in this process on a throwaway data dir with hand-made stage courses, driven over HTTP.
 // Solo play on an arcade stage rolls a wind (and a restart / next hole rolls again), a real
-// course keeps the day's conditions, a best of three rolls one wind per hole and arena onto
+// course (v6) rolls one per hole too, round the day's wind, a best of three rolls one wind per hole and arena onto
 // the game's conditions and into stage.wind, a 7-iron drifts the way the wind says, and the
 // day's conditions (and conditions.json) come through it all untouched.
 import test from 'node:test';
@@ -69,10 +69,22 @@ test('the server rolls a wind for every arcade hole, plays it, and gives the day
     assert.deepEqual([windOf(day), day.greenStimp], [[16, 270], 11]);
     assert.equal((await post('/api/load-course', { cached: fileOf(950) })).ok, true);
     let c = await get('/api/conditions');
-    assert.deepEqual([c.conditions, c.stageWind, c.day], [day, null, null], 'a real course: the day\'s conditions, nothing rolled');
+    // v6: in the arcade a real course's hole gets a roll of its own too, round the day's wind
+    // (16 mph: 13 to 19), and keeps the rest of the day's conditions
+    const realHole = (cc) => {
+      const w = cc.stageWind;
+      assert.ok(w && w.rolled && w.mph >= 13 && w.mph <= 19, `a real course's hole: rolled round the day's 16 mph: ${JSON.stringify(w)}`);
+      assert.deepEqual([w.min, w.max], [13, 19]);
+      return w;
+    };
+    const real1 = realHole(c);
+    assert.deepEqual(c.day, day, 'the day\'s conditions are held aside');
+    assert.deepEqual(c.conditions, { ...day, windMph: real1.mph, windFromDeg: real1.dirDeg, gustMph: 0 }, 'only the wind is the hole\'s');
     await post('/api/reset');
+    const real2 = realHole(await get('/api/conditions'));
     await post('/api/next-hole');
-    assert.deepEqual((await get('/api/state')).conditions, day, 'restart and next hole leave a real course alone');
+    const real3 = realHole(await get('/api/conditions'));
+    assert.equal(new Set([real1, real2, real3].map((w) => `${w.mph}/${w.dirDeg}`)).size, 3, 'load, restart and next hole: a wind each');
 
     // ----- solo play on an arcade stage: a rolled wind; restart and next hole roll again
     assert.equal((await post('/api/load-course', { cached: fileOf(902) })).ok, true);
@@ -167,20 +179,20 @@ test('the server rolls a wind for every arcade hole, plays it, and gives the day
     assert.ok(c.stageWind && c.stageWind.rolled && c.stageWind.mph >= 8 && c.stageWind.mph <= 12);
     assert.notDeepEqual([c.stageWind.mph, c.stageWind.dirDeg], [seen[5].mph, seen[5].dirDeg], 'a fresh hole, a fresh wind');
     assert.deepEqual(c.day, day2, 'the day\'s conditions are still there, aside');
-    // ... and are back, exactly, with the first course that is not an arcade stage
+    // ... and a real course (v6) rolls round them, with the rest of the day's conditions as they are
     assert.equal((await post('/api/load-course', { cached: fileOf(950) })).ok, true);
     c = await get('/api/conditions');
-    assert.deepEqual([c.conditions, c.stageWind, c.day], [day2, null, null]);
-    assert.deepEqual((await get('/api/state')).conditions, day2);
-    assert.deepEqual(saved(), { ...saved(), windMph: 16, windFromDeg: 270, greenStimp: 12 });
+    const real4 = realHole(c);
+    assert.deepEqual([c.conditions, c.day], [{ ...day2, windMph: real4.mph, windFromDeg: real4.dirDeg, gustMph: 0 }, day2]);
+    assert.deepEqual(saved(), { ...saved(), windMph: 16, windFromDeg: 270, greenStimp: 12 }, 'conditions.json: still the day\'s');
 
-    // ----- a match on a real course ('current'): nothing rolled, the day's wind read for the hole
+    // ----- a match on a real course ('current'): its hole gets its own roll too (v6)
     const cur = await post('/api/match/start', { playerIds: [a.id, b.id], format: 'quick', stage: 'current' });
     assert.equal(cur.ok, true, cur.error);
-    assert.deepEqual([cur.match.phase, cur.match.stage.wind.label, cur.match.stage.wind.rolled, cur.match.stage.wind.min], ['intro', '16 MPH · LEFT TO RIGHT', false, null]);
-    assert.deepEqual((await get('/api/state')).conditions, day2);
+    assert.deepEqual([cur.match.phase, cur.match.stage.wind.rolled, cur.match.stage.wind.min, cur.match.stage.wind.max], ['intro', true, 13, 19]);
+    assert.deepEqual(windOf((await get('/api/state')).conditions), [cur.match.stage.wind.mph, cur.match.stage.wind.dirDeg]);
     await post('/api/match/abort');
-    assert.deepEqual((await get('/api/conditions')).conditions, day2, 'dropped: the day\'s conditions as they were');
+    assert.deepEqual((await get('/api/conditions')).day, day2, 'dropped: the day\'s conditions still aside, unchanged');
 
     // ----- a match that starts on the stage already in the bay still gets its roll
     await post('/api/load-course', { cached: fileOf(901) });

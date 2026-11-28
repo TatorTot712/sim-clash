@@ -4,7 +4,6 @@
 // and where it ends. The scene then plays that path back in real time. This module
 // re-times it first, so the playback has drama without touching the physics:
 //
-//   hit-stop    the ball leaves the face slowly for an instant, then snaps to speed
 //   by the pin  time slows ONLY while a ball that is down comes close to the cup:
 //               rolling past its edge ('lip'), or closing on the cup it is about to
 //               drop into ('holing': from when it comes within a few metres, deeper
@@ -29,13 +28,18 @@ export const MAX_SKIP_RATE = 3;      // the dull parts never play faster than th
 const RAMP_S = 0.18;                 // into and out of a slow-motion window, in shot time
 // how close a moving ball must come to the cup, once it is down, for time to slow
 export const BY_THE_PIN_M = Object.freeze({ shot: 1.1, putt: 0.45 });
+// the house rule, as a distance: every slow-motion window lies within this of the pin (a
+// lip window is cut to it; a holing window opens inside HOLING.closeM, and a Magnet ball
+// is caught 2.5 m out). test/arcade-feel.test.mjs sweeps shots, balls and both ground
+// models to hold it.
+export const NEAR_PIN_M = 3;
 // the landing is kept clear of slow motion: nothing starts before this long after first
 // contact, so the pitch and the first bounce are always at full speed
 export const LANDING_CLEAR_S = 0.9;
 // ...and a putt gets away at full speed too: nothing in its first moments
 export const PUTT_CLEAR_S = 0.35;
 
-const RATE = Object.freeze({ strike: 0.35, lip: 0.33, puttLip: 0.5 });
+const RATE = Object.freeze({ lip: 0.33, puttLip: 0.5 });
 // A ball that goes in. Time slows as it closes on the cup: from when it comes (and stays)
 // within closeM of it, though never for more than the last closeS of its roll, and deeper
 // from deepM out (the last deepS at most); the deep rate carries the drop and the hold.
@@ -60,7 +64,8 @@ const dist = (p, pin) => Math.hypot(p.x - pin.x, p.y - pin.y);
 /**
  * The slow-motion windows of a shot, in shot time.
  * sim: the server's { points:[{t,x,y,z}], flightTime, isPutt, events }.
- * ctx: { pin:{x,y}|[x,y]|null, holed, speedMph, powerup }.
+ * ctx: { pin:{x,y}|[x,y]|null, holed } (speedMph and powerup are accepted and change nothing:
+ * every window is by the pin).
  * Returns [{ t0, t1, rate, reason }] sorted by t0 (they may overlap; the slowest wins).
  */
 export function slowmoWindows(sim, ctx = {}) {
@@ -79,12 +84,9 @@ export function slowmoWindows(sim, ctx = {}) {
   // a full shot's slow motion never reaches back into its landing
   const afterLanding = isPutt ? Math.min(PUTT_CLEAR_S, end / 3) : ft + LANDING_CLEAR_S;
 
-  if (!isPutt) {
-    // the hit-stop: a quarter of a second on screen, the same for a Rocket as for any hard
-    // strike. (A Rocket used to launch in a second and a half of 20% slow motion under a
-    // SLOW-MO tag: the house rule is slow motion only by the pin.)
-    if (ctx.powerup === 'rocket' || (ctx.speedMph ?? 0) >= 95) add(0, 0.08, RATE.strike, 'strike');
-  }
+  // Nothing at impact: the house rule is slow motion only by the pin. (A hard strike and a
+  // Rocket used to get a 0.35x "strike" window over their first 0.08 s, with the letterbox
+  // and its tag: gone. The ball leaves the face at full speed, every shot.)
   if (pin) {
     if (holed) {
       // closing on the cup: from when the ball comes within closeM of it for good, deeper
@@ -112,7 +114,13 @@ export function slowmoWindows(sim, ctx = {}) {
         if (!best || d < best.d) best = { d, t: p.t };
       }
       if (best && best.d < (isPutt ? BY_THE_PIN_M.putt : BY_THE_PIN_M.shot)) {
-        add(Math.max(best.t - 0.7, afterLanding), best.t + 0.45, isPutt ? RATE.puttLip : RATE.lip, 'lip');
+        // ...and only while it is within NEAR_PIN_M of the cup: a ball running fast past
+        // the hole is slowed for the pass, not for the metres either side of it
+        let a = best.t, b = best.t;
+        const k = pts.findIndex((p) => p.t === best.t);
+        for (let i = k; i >= 0 && dist(pts[i], pin) <= NEAR_PIN_M; i--) a = pts[i].t;
+        for (let i = k; i < pts.length && dist(pts[i], pin) <= NEAR_PIN_M; i++) b = pts[i].t;
+        add(Math.max(best.t - 0.7, afterLanding, a), Math.min(best.t + 0.45, b), isPutt ? RATE.puttLip : RATE.lip, 'lip');
       }
     }
   }
@@ -211,11 +219,13 @@ export function warpShot(sim, ctx = {}) {
   const holedEv = (sim.events || []).find((e) => e.type === 'holed') || null;
   // a holed ball: its last sample (the ball put on the pin) gives way to the drop
   let pts = src, drop = null;
-  if ((ctx.holed ?? !!holedEv) && pin && src.length >= 4 && ctx.drop !== false) {
+  // (v6:holed any holed path, however short: a Magnet ball on a short putt is taken by the
+  // cup on its first step, a path of two points, and used to sit on the pin with no drop)
+  if ((ctx.holed ?? !!holedEv) && pin && src.length >= 2 && ctx.drop !== false) {
     const m = src.length, last = src[m - 1];
     const from = holedEv && Number.isFinite(holedEv.x) && Number.isFinite(holedEv.y)
       ? { x: holedEv.x, y: holedEv.y } : { x: src[m - 2].x, y: src[m - 2].y };
-    const a = src[Math.max(0, m - 5)], b = src[m - 2], dtv = b.t - a.t;   // its pace as the cup took it
+    const a = src[Math.max(0, m - 5)], b = src[m - 2], dtv = b.t - a.t;   // its pace as the cup took it (none for a path of two points: it is gathered in)
     const vel = dtv > 1e-6 ? { x: (b.x - a.x) / dtv, y: (b.y - a.y) / dtv } : { x: 0, y: 0 };
     drop = cupDrop(from, vel, pin);
     pts = src.slice(0, m - 1).concat([{ ...last, x: from.x, y: from.y }]);
@@ -324,7 +334,7 @@ export function arcadeShot(shot, state, { powerup = null, enabled = true } = {})
   setFollowLanding(!!enabled);   // the camera that stays behind the ball through its landing
   if (!enabled || !shot?.sim) return shot;
   const sim = warpShot(shot.sim, {
-    pin: state?.pin || null,   // holed: read from the path's own 'holed' event (a conceded tap-in never drops)
+    pin: state?.pin || null,   // holed: read from the path's own 'holed' event (v6:holed a conceded tap-in has one too: lib/game.js plays it into the cup)
     speedMph: shot.launch?.speedMph, powerup,
   });
   return { ...shot, sim, simRaw: shot.sim, trail: shotTrail(shot) };

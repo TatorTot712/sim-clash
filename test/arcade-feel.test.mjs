@@ -19,10 +19,10 @@ const fly = (launch, surf, opts = {}) => simulateShot(launch, { x: 0, y: 0 }, 0,
 const reasons = (w) => w.map((x) => x.reason);
 const monotonic = (pts) => pts.every((p, i) => i === 0 || p.t >= pts[i - 1].t);
 
-test('a drive nowhere near the flag: only the hit-stop, and the path is untouched', () => {
+test('a drive nowhere near the flag: no slow motion at all, and the path is untouched', () => {
   const sim = fly(DRIVER, fairway);
   const w = warpShot(sim, { pin: { x: 300, y: 50 }, speedMph: DRIVER.speedMph });
-  assert.deepEqual(reasons(w.slowmo), ['strike']);
+  assert.deepEqual(reasons(w.slowmo), [], 'nothing at impact: slow motion is only by the pin');
   assert.equal(w.points.length, sim.points.length);
   w.points.forEach((p, i) => {
     assert.equal(p.x, sim.points[i].x); assert.equal(p.y, sim.points[i].y); assert.equal(p.z, sim.points[i].z);
@@ -41,7 +41,7 @@ test('the landing is never slowed: an approach that pitches by the flag plays it
     const played = w.toPlayTime(t1) - w.toPlayTime(t0);
     assert.ok(Math.abs(played - (t1 - t0)) < 1e-6, `the landing plays in ${played.toFixed(3)} s of ${(t1 - t0).toFixed(3)}`);
     for (const win of slowmoWindows(sim, { pin, speedMph: SEVEN.speedMph })) {
-      if (win.reason !== 'strike') assert.ok(win.t0 >= sim.flightTime + LANDING_CLEAR_S - 1e-9, `${win.reason} starts after the landing`);
+      assert.ok(win.t0 >= sim.flightTime + LANDING_CLEAR_S - 1e-9, `${win.reason} starts after the landing`);
     }
   }
 });
@@ -73,17 +73,17 @@ test('by the pin: a putt sliding past the edge slows; one that stops a yard shor
   assert.deepEqual(reasons(slowmoWindows(short, { pin: { x: 0, y: short.end.y + 0.3 } })), ['lip'], 'dying at the edge does');
 });
 
-test('a rocket ball launches on the same short hit-stop as any hard strike (no slow motion off the tee), and a long shot still fits the screen time', () => {
+test('a rocket ball launches at full speed (no slow motion off the tee), and a long shot still fits the screen time', () => {
   const sim = fly({ ...DRIVER, speedMph: 240 }, fairway, { dragScale: 0.7 });
   const raw = sim.points.at(-1).t;
   const w = warpShot(sim, { pin: null, powerup: 'rocket', speedMph: 240 });
-  assert.deepEqual(reasons(w.slowmo), ['strike']);
+  assert.deepEqual(reasons(w.slowmo), []);
   assert.ok(w.playS <= MAX_PLAY_S + 1e-6, `${raw.toFixed(1)} s shot plays in ${w.playS.toFixed(1)} s`);
   assert.ok(monotonic(w.points));
-  assert.ok(w.slowmo[0].t1 - w.slowmo[0].t0 < 0.45, 'under half a second on screen: a hit-stop, not slow motion');
-  // a soft Rocket (a boosted wedge) gets the hit-stop too, and nothing else at launch
+  assert.ok(w.toPlayTime(0.25) <= 0.25 + 1e-6, 'the launch is never slowed (at most fast-forwarded)');
+  // a soft Rocket (a boosted wedge): nothing at launch either
   const soft = warpShot(fly({ ...DRIVER, speedMph: 80 }, fairway, { dragScale: 0.7 }), { pin: null, powerup: 'rocket', speedMph: 80 });
-  assert.deepEqual(reasons(soft.slowmo), ['strike']);
+  assert.deepEqual(reasons(soft.slowmo), []);
   // the middle is fast-forwarded, but the landing is not played any faster than the rest is squeezed
   const a = w.toPlayTime(sim.flightTime - 0.8), b = w.toPlayTime(sim.flightTime + 1.5);
   const mid = w.toPlayTime(sim.flightTime / 2 + 1) - w.toPlayTime(sim.flightTime / 2);
@@ -97,7 +97,7 @@ test('timed events map through; nothing to do leaves the times alone', () => {
   assert.equal(plain.playS, sim.points.at(-1).t);
   const withEv = warpShot({ ...sim, events: [{ type: 'tree', t: 0.05, x: 1, y: 1 }, { type: 'bounce', x: 2, y: 2 }] },
     { pin: null, powerup: 'rocket' });
-  assert.ok(withEv.events[0].t > 0.05, 'a tree hit inside the launch window is later in play time');
+  assert.equal(withEv.events[0].t, 0.05, 'a tree hit just after launch keeps its time: nothing slows the launch, even for a Rocket');
   assert.equal(withEv.events[1].t, undefined);
   assert.equal(withEv.toPlayTime(0), 0);
   assert.ok(Math.abs(withEv.toPlayTime(1e9) - withEv.playS) < 1e-9);
@@ -108,7 +108,7 @@ test('arcadeShot keeps the raw sim and picks the trail; disabled returns the sho
   const shot = { shotId: 1, launch: DRIVER, sim, holed: false, note: '', arcade: { grade: 'PERFECT', powerup: null } };
   const a = arcadeShot(shot, { pin: [0, 400] });
   assert.equal(a.simRaw, sim);
-  assert.equal(a.sim.slowmo[0].reason, 'strike');
+  assert.deepEqual(a.sim.slowmo, [], 'a PERFECT drive far from the pin: no slow motion');
   assert.equal(a.trail.kind, 'rocket');
   assert.ok(shotTrail({ ...shot, arcade: { grade: 'JACKPOT' } }).heat > shotTrail({ ...shot, arcade: { grade: 'GREAT' } }).heat);
   assert.equal(shotTrail({ ...shot, arcade: { grade: 'GOOD' } }), null, 'an ordinary shot flies plain');
@@ -256,4 +256,69 @@ test('cupDrop: slow or fast, near or metres out (a Magnet catch), the ball runs 
     const hop = Math.max(...d.points.map((p) => p.z));
     assert.equal(hop > 0.02, Math.hypot(vel.x, vel.y) >= CUP.rattleMps, `${name}: hop ${hop.toFixed(3)}`);
   }
+});
+
+// ---- the house rule, proved over a sweep: slow motion ONLY by the pin ----
+import { BY_THE_PIN_M, NEAR_PIN_M } from '../public/arcade/feel.js';
+const { POWERUPS, modifiersFor } = require('../lib/arcade.js');
+
+// The stated distance: throughout every slow-motion window the ball is within NEAR_PIN_M
+// (3 m) of the pin. (A lip window needs a pass within BY_THE_PIN_M and is cut to NEAR_PIN_M;
+// a holing window opens inside HOLING.closeM, 3 m at most, and a Magnet ball is caught 2.5 m out.)
+test('the stated distance is 3 m, no wider than the holing window itself', () => {
+  assert.equal(NEAR_PIN_M, 3);
+  assert.ok(HOLING.shot.closeM <= NEAR_PIN_M && HOLING.putt.closeM <= NEAR_PIN_M);
+});
+const SWEEP_SHOTS = [
+  ['slow driver', { speedMph: 85, vla: 15, totalSpin: 3200 }, fairway],
+  ['medium driver', { speedMph: 125, vla: 13.5, totalSpin: 2800 }, fairway],
+  ['fast driver', { speedMph: 165, vla: 12, totalSpin: 2400 }, fairway],
+  ['7-iron', SEVEN, green],
+  ['wedge', { speedMph: 88, vla: 28, totalSpin: 10500 }, green],
+  ['chip', { speedMph: 35, vla: 24, totalSpin: 4000 }, green],
+  ['short putt', { speedMph: 3.5, vla: 0, totalSpin: 0, putt: true }, green],
+  ['long putt', { speedMph: 8, vla: 0, totalSpin: 0, putt: true }, green],
+];
+
+test('slow motion only by the pin: every window of a wide sweep of shots, balls and both ground models is near the pin, and none in the first second of a full shot', () => {
+  const balls = [null, ...POWERUPS.filter((p) => p.kind === 'ball').map((p) => p.id)];
+  let windows = 0, holing = 0, lips = 0;
+  for (const [model, gm] of [['table', {}], ['spin', { groundModel: 'spin' }]]) {
+    for (const ball of balls) {
+      const mods = modifiersFor(ball);
+      for (const [name, s, surf] of SWEEP_SHOTS) {
+        const putt = !!s.putt;
+        const launch = mods.launch({ speedMph: s.speedMph, vla: s.vla, totalSpin: s.totalSpin, hla: 0, spinAxis: 0 }, { putt });
+        const opts = { ...mods.physics, ...gm, putt };
+        const base = simulateShot(launch, { x: 0, y: 0 }, 0, surf, opts);
+        // pins in the ball's way (on its line, just off it, where it stops, where it lands)
+        // and far away: these are the shots that slow down if anything does
+        const along = base.points.filter((p) => p.t > (base.flightTime || 0)).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 4)) === 0);
+        const spots = [base.end, base.land || base.end, ...along];
+        const pins = [{ x: 200, y: -300 }];
+        for (const p of spots) for (const dx of [0, 0.35, 0.9]) pins.push({ x: p.x + dx, y: p.y + 0.4 });
+        for (const pin of pins) {
+          const sim = simulateShot(launch, { x: 0, y: 0 }, 0, surf, { ...opts, pin });
+          const w = warpShot(sim, { pin, speedMph: launch.speedMph, powerup: ball });
+          const tag = `${model} / ${ball || 'plain'} / ${name} / pin ${pin.x.toFixed(1)},${pin.y.toFixed(1)}`;
+          for (const win of w.slowmo) {
+            windows++;
+            assert.ok(win.reason === 'holing' || win.reason === 'lip', `${tag}: only by-the-pin windows (got ${win.reason})`);
+            if (!putt) assert.ok(win.t0 >= 1, `${tag}: ${win.reason} starts ${win.t0.toFixed(2)} s into a full shot`);
+            let far = 0, near = Infinity;
+            for (const p of w.points) {
+              if (p.t < win.t0 - 1e-9 || p.t > win.t1 + 1e-9) continue;
+              const d = Math.hypot(p.x - pin.x, p.y - pin.y);
+              far = Math.max(far, d); near = Math.min(near, d);
+            }
+            assert.ok(far <= NEAR_PIN_M, `${tag}: ${win.reason} window reaches ${far.toFixed(2)} m from the pin`);
+            if (win.reason === 'lip') { lips++; assert.ok(near < (putt ? BY_THE_PIN_M.putt : BY_THE_PIN_M.shot) + 1e-9, `${tag}: a lip window passes within ${near.toFixed(2)} m`); }
+            else { holing++; assert.ok(near < 1e-6, `${tag}: a holing window ends with the ball in the cup`); }
+          }
+        }
+      }
+    }
+  }
+  // the sweep must actually find slow motion, or it proves nothing
+  assert.ok(holing > 20 && lips > 20, `the sweep met ${windows} windows (${holing} holing, ${lips} lip)`);
 });

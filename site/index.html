@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sim Clash: a quick, video-game-style golf match for your launch monitor</title>
-<meta name="description" content="Sim Clash is a free, open-source arcade golf game for real launch monitors. Two players, one bay, real swings: 12 worlds, power-up balls, sudden death in a full stadium. A hobby project from a dad with a simulator. Windows.">
+<meta name="description" content="Sim Clash is a free, open-source arcade golf game for real launch monitors. Two players, one bay, real swings, or one player against twelve computer rivals: 12 worlds, power-up balls, sudden death in a full stadium. A hobby project from a dad with a simulator. Windows.">
 <meta name="theme-color" content="#06080c">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.goatcounter.com; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'self'; form-action 'none'">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sim Clash: a quick, video-game-style golf match for your launch monitor">
-<meta property="og:description" content="Two players, one bay, real swings. 12 worlds, power-up balls, sudden death in a full stadium. Free and open source.">
+<meta property="og:description" content="Two players, one bay, real swings, or one player against twelve computer rivals. 12 worlds, power-up balls, sudden death in a full stadium. Free and open source.">
 <!-- gen:meta -->
 <link rel="canonical" href="https://simclashgolf.com/">
 <meta property="og:site_name" content="Sim Clash">
@@ -97,15 +97,44 @@
 
 <section class="newstrip" aria-label="New in this release">
   <div class="wrap newstrip-in">
-    <b class="tag">New in <!-- gen:release -->1.0.0-beta.3<!-- /gen:release --></b>
+    <b class="tag">New in <!-- gen:release -->1.0.0-beta.4<!-- /gen:release --></b>
     <ul>
-      <li>Every world rebuilt: new skies, far horizons, ground, water and trees</li>
-      <li>Thunder Dome is a full stadium, with a crowd that reacts</li>
-      <li>Things to hit on every stage: boost rings, bounce pads, a cannon, walls to smash</li>
-      <li>A living world, with a dragon that watches your ball</li>
-      <li>Party for 2 to 4, handicaps, Bullseye, Trick Shot Duel, instant replays</li>
+      <li>Rivals: one player against twelve computer-controlled characters</li>
+      <li>Yards or metres: a switch on the main menu, and metres from the first start outside the yard countries</li>
+      <li>Rock, stone, cart path and wood play hard, and the scenery is solid</li>
+      <li>A cleaner play screen, and tap-ins that roll in</li>
+      <li>Rocket routes that hold on Pharaoh's Gate and Frostbite Ridge</li>
+      <li>OpenLaunch NOVA without a connector (untested), Rela for SkyTrak</li>
     </ul>
-    <a class="more" href="whats-new.html">See the before and after</a>
+    <a class="more" href="whats-new.html">Everything that is new</a>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="rivals">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">New in this release</p>
+      <h2>On your own? Play the Rivals.</h2>
+      <p class="lead" style="margin-top:18px">RIVALS is a ladder of twelve computer-controlled characters, level 1 to 12. Beat one to meet the next. Levels 4, 8 and 12 are bosses, and they play a best of five.</p>
+      <ul class="ticks">
+        <li><b>They play your game.</b> A rival's shot goes down the same physics, wind, hazards and gadgets as a real swing, from a swing of its own with scatter and mishits. It never knows a result in advance, and nothing is fudged. It even putts at the real cup, with none of the putting help you get.</li>
+        <li><b>Each one plays its own way.</b> The long, wild hitter. The plodder who lays up round the water. The gambler who goes straight over it. The one who reads the wind, the one who hardly misses a putt, the one who saves every power-up for the last hole.</li>
+        <li><b>You can watch them hit.</b> On its turn a rival stands over its ball as a 3D figure, goes through its routine, swings and reacts, while you watch from close behind.</li>
+        <li><b>They talk.</b> Each has a face and a voice, and something to say about your swing. Every line is clean, and TRASH TALK: OFF keeps them quiet.</li>
+        <li><b>Stars and coins.</b> One to three stars a rival, coins for the first win. HELP, the handicap, works here too.</li>
+      </ul>
+      <p class="muted" style="margin-top:18px">Honest note: Rivals is new and has not yet been played on a real bay. How strong each one is comes from tests of the rivals against each other, not from people.</p>
+      <p style="margin-top:20px"><a class="btn btn-ghost" href="play.html#rivals"><span>How Rivals plays</span></a></p>
+    </div>
+    <div class="grid" style="gap:26px">
+      <figure class="shot tilt-l">
+        <img src="assets/shots/rivals-ladder-640.webp" srcset="assets/shots/rivals-ladder-640.webp 640w, assets/shots/rivals-ladder-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 620px" width="1280" height="720" loading="lazy" decoding="async" alt="The RIVALS screen: twelve cards in two rows. Buzz Tanner, Mo Bucket, Tilly Sparks and the boss Big Rig Rosko are beaten, with their stars; Prudence Pinn, level 5, is next and picked, with her line and the PLAY button; levels 6 to 12 are locked.">
+      </figure>
+      <figure class="shot tilt-r">
+        <img src="assets/shots/rival-address-640.webp" srcset="assets/shots/rival-address-640.webp 640w, assets/shots/rival-address-1280.webp 1280w" sizes="(max-width: 900px) 92vw, 620px" width="1280" height="720" loading="lazy" decoding="async" alt="Frostbite Ridge, seen from just behind a rival: Prudence Pinn, a grey-haired golfer in a purple jacket, stands over her ball with a driver. Her plate in the corner reads LINING UP, DRIVER, AIMING 17 DEGREES LEFT.">
+        <figcaption>Prudence Pinn, level 5, lines up her drive on Frostbite Ridge.</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -122,7 +151,7 @@
       <article class="stage rise" id="stage-lagoon-island" style="--a:#16d9c2;--b:#0b62d6">
         <div class="stage-img"><img src="assets/stages/lagoon-island-640.webp" srcset="assets/stages/lagoon-island-640.webp 640w, assets/stages/lagoon-island-960.webp 960w" sizes="(max-width: 640px) 94vw, (max-width: 1020px) 47vw, 400px" width="960" height="540" loading="lazy" decoding="async" alt="Lagoon Island from the air: a tee on a rock headland, a turquoise lagoon with a tall rock stack standing in it, the island green beyond, boats and far islands under afternoon clouds.">
           <span class="stage-no" aria-hidden="true">01</span>
-          <ul class="routes" id="routes-lagoon-island" aria-label="The three routes on Lagoon Island"><li class="r-safe"><b>safe</b><span>Turtle Bar</span><small>Right, down to the sandbar: no water to carry. Pitch on along the bar.</small></li><li class="r-risky"><b>risky</b><span>The Lagoon</span><small>Straight at the flag, all carry. Skull Rock is six metres left of the line.</small></li><li class="r-rocket"><b>rocket</b><span>Over Skull Rock</span><small>A Rocket lob clears the 60 metre rock: the hidden left of the green is all yours.</small></li></ul>
+          <ul class="routes" id="routes-lagoon-island" aria-label="The three routes on Lagoon Island"><li class="r-safe"><b>safe</b><span>Turtle Bar</span><small>Right, down to the sandbar: no water to carry. Pitch on along the bar.</small></li><li class="r-risky"><b>risky</b><span>The Lagoon</span><small>Straight at the flag, all carry. Skull Rock is 20 feet left of the line.</small></li><li class="r-rocket"><b>rocket</b><span>Over Skull Rock</span><small>A Rocket lob clears the rock, 197 feet high: the hidden left of the green is all yours.</small></li></ul>
           <button type="button" class="routes-btn" aria-expanded="false" aria-controls="routes-lagoon-island">3 routes</button>
         </div>
         <div class="stage-body">
@@ -146,7 +175,7 @@
       <article class="stage rise" id="stage-lighthouse-point" style="--a:#7ed957;--b:#17705a">
         <div class="stage-img"><img src="assets/stages/lighthouse-point-640.webp" srcset="assets/stages/lighthouse-point-640.webp 640w, assets/stages/lighthouse-point-960.webp 960w" sizes="(max-width: 640px) 94vw, (max-width: 1020px) 47vw, 400px" width="960" height="540" loading="lazy" decoding="async" alt="Lighthouse Point: a green on top of grey sea cliffs with a striped lighthouse beside it, a blue cove full of sea stacks and boats, white headlands far off.">
           <span class="stage-no" aria-hidden="true">03</span>
-          <ul class="routes" id="routes-lighthouse-point" aria-label="The three routes on Lighthouse Point"><li class="r-safe"><b>safe</b><span>The Links</span><small>Up the wide fairway inland of the cove, no carry. A mid iron west along the headland to finish.</small></li><li class="r-risky"><b>risky</b><span>Smugglers' Cut</span><small>Left over the corner of the cove: 220 yards of carry from the knoll. A wedge from the headland.</small></li><li class="r-rocket"><b>rocket</b><span>The Lighthouse Line</span><small>A Rocket straight at the flag: 280 yards of sea and a 31 metre cliff to clear.</small></li></ul>
+          <ul class="routes" id="routes-lighthouse-point" aria-label="The three routes on Lighthouse Point"><li class="r-safe"><b>safe</b><span>The Links</span><small>Up the wide fairway inland of the cove, no carry. A mid iron west along the headland to finish.</small></li><li class="r-risky"><b>risky</b><span>Smugglers' Cut</span><small>Left over the corner of the cove: 220 yards of carry from the knoll. A wedge from the headland.</small></li><li class="r-rocket"><b>rocket</b><span>The Lighthouse Line</span><small>A Rocket straight at the flag: 280 yards of sea and a cliff 102 feet high to clear.</small></li></ul>
           <button type="button" class="routes-btn" aria-expanded="false" aria-controls="routes-lighthouse-point">3 routes</button>
         </div>
         <div class="stage-body">
@@ -158,7 +187,7 @@
       <article class="stage rise" id="stage-volcano-drop" style="--a:#ff4416;--b:#3b0a0a">
         <div class="stage-img"><img src="assets/stages/volcano-drop-640.webp" srcset="assets/stages/volcano-drop-640.webp 640w, assets/stages/volcano-drop-960.webp 960w" sizes="(max-width: 640px) 94vw, (max-width: 1020px) 47vw, 400px" width="960" height="540" loading="lazy" decoding="async" alt="Volcano Drop: island greens in a lake of crusted lava inside a crater, glowing lava falls on the walls and two tall rock fangs, under an ember sky.">
           <span class="stage-no" aria-hidden="true">04</span>
-          <ul class="routes" id="routes-volcano-drop" aria-label="The three routes on Volcano Drop"><li class="r-safe"><b>safe</b><span>The Ash Terrace</span><small>Left, to the wide shelf on the west wall: the shortest carry. Then a wedge across, round the Jaws.</small></li><li class="r-risky"><b>risky</b><span>Through the Jaws</span><small>Straight at the flag between the fangs: a 21 metre gate, 100 yards out. All carry.</small></li><li class="r-rocket"><b>rocket</b><span>Over the Jaws</span><small>Only a Rocket flies higher than the fangs. From up there the whole island is open.</small></li></ul>
+          <ul class="routes" id="routes-volcano-drop" aria-label="The three routes on Volcano Drop"><li class="r-safe"><b>safe</b><span>The Ash Terrace</span><small>Left, to the wide shelf on the west wall: the shortest carry. Then a wedge across, round the Jaws.</small></li><li class="r-risky"><b>risky</b><span>Through the Jaws</span><small>Straight at the flag between the fangs: a gate 23 yards wide, 100 yards out. All carry.</small></li><li class="r-rocket"><b>rocket</b><span>Over the Jaws</span><small>Only a Rocket flies higher than the fangs. From up there the whole island is open.</small></li></ul>
           <button type="button" class="routes-btn" aria-expanded="false" aria-controls="routes-volcano-drop">3 routes</button>
         </div>
         <div class="stage-body">
@@ -170,7 +199,7 @@
       <article class="stage rise" id="stage-frostbite-ridge" style="--a:#bfeeff;--b:#2b6fc0">
         <div class="stage-img"><img src="assets/stages/frostbite-ridge-640.webp" srcset="assets/stages/frostbite-ridge-640.webp 640w, assets/stages/frostbite-ridge-960.webp 960w" sizes="(max-width: 640px) 94vw, (max-width: 1020px) 47vw, 400px" width="960" height="540" loading="lazy" decoding="async" alt="Frostbite Ridge: a fairway curling round a frozen lake in a bowl of snow and pines, with a wall of snow peaks behind.">
           <span class="stage-no" aria-hidden="true">05</span>
-          <ul class="routes" id="routes-frostbite-ridge" aria-label="The three routes on Frostbite Ridge"><li class="r-safe"><b>safe</b><span>The Ridge</span><small>Down the ski slope, left of the lake: a wide fairway, nothing to carry, a wedge in.</small></li><li class="r-risky"><b>risky</b><span>Over the Ice</span><small>Straight at the flag: 266 yards of carry to the shelf under the green. Short is on the ice.</small></li><li class="r-rocket"><b>rocket</b><span>The Glacier Cirque</span><small>A Rocket clears the lake, the green and the icefall. From the cirque it is a flick straight down.</small></li></ul>
+          <ul class="routes" id="routes-frostbite-ridge" aria-label="The three routes on Frostbite Ridge"><li class="r-safe"><b>safe</b><span>The Ridge</span><small>Down the ski slope, left of the lake: a wide fairway, nothing to carry, a wedge in.</small></li><li class="r-risky"><b>risky</b><span>Over the Ice</span><small>Straight at the flag: 266 yards of carry to the shelf under the green. Short is on the ice.</small></li><li class="r-rocket"><b>rocket</b><span>The Glacier Cirque</span><small>A Rocket clears the lake, the green and the icefall. Too long and the headwall drops it back onto the ice. From the cirque it is a flick straight down.</small></li></ul>
           <button type="button" class="routes-btn" aria-expanded="false" aria-controls="routes-frostbite-ridge">3 routes</button>
         </div>
         <div class="stage-body">
@@ -206,7 +235,7 @@
       <article class="stage rise" id="stage-pharaohs-gate" style="--a:#ffcb5c;--b:#b5651d">
         <div class="stage-img"><img src="assets/stages/pharaohs-gate-640.webp" srcset="assets/stages/pharaohs-gate-640.webp 640w, assets/stages/pharaohs-gate-960.webp 960w" sizes="(max-width: 640px) 94vw, (max-width: 1020px) 47vw, 400px" width="960" height="540" loading="lazy" decoding="async" alt="Pharaoh's Gate at sunset: pyramids and a carved temple wall behind a striped fairway and a blue pool, dunes rolling to the horizon.">
           <span class="stage-no" aria-hidden="true">08</span>
-          <ul class="routes" id="routes-pharaohs-gate" aria-label="The three routes on Pharaoh's Gate"><li class="r-safe"><b>safe</b><span>The Left Fairway</span><small>Wide and dry, round the Great Sand Sea: a hybrid or a drive, then a wedge.</small></li><li class="r-risky"><b>risky</b><span>Knock on the Gate</span><small>Straight at the flag: 246 yards of carry over the sand and the Gate Pool, and it runs on.</small></li><li class="r-rocket"><b>rocket</b><span>The Upper Court</span><small>A Rocket clears the lot and lands on top of the escarpment. A flick down from there.</small></li></ul>
+          <ul class="routes" id="routes-pharaohs-gate" aria-label="The three routes on Pharaoh's Gate"><li class="r-safe"><b>safe</b><span>The Left Fairway</span><small>Wide and dry, round the Great Sand Sea: a hybrid or a drive, then a wedge.</small></li><li class="r-risky"><b>risky</b><span>Knock on the Gate</span><small>Straight at the flag: 246 yards of carry over the sand and the Gate Pool, and it runs on.</small></li><li class="r-rocket"><b>rocket</b><span>The Upper Court</span><small>A Rocket clears the lot and lands on top of the escarpment. Too long and the city wall drops it back onto the court. A flick down from there.</small></li></ul>
           <button type="button" class="routes-btn" aria-expanded="false" aria-controls="routes-pharaohs-gate">3 routes</button>
         </div>
         <div class="stage-body">
@@ -313,7 +342,7 @@
         <div class="stage-body">
           <h3>Ice Pick</h3>
           <ul class="chips"><li class="chip par">Par 3</li><li class="chip yd">105 yd</li><li class="chip">Wind 5–14 mph</li></ul>
-          <p>Sudden death off the summit: 40 metres straight down onto a bullseye on the ice.</p>
+          <p>Sudden death off the summit: 131 feet straight down onto a bullseye on the ice.</p>
         </div>
       </article>
     <!-- /gen:arenas -->
@@ -354,8 +383,9 @@
       <div><h3>Knockout</h3><p>Your opponent is in and you have already taken as many strokes? The hole is over, no swing needed. One behind, you get exactly one swing, and it must drop.</p></div>
       <div><h3>Wind per hole</h3><p>A fresh wind is rolled for every hole inside that stage's own range, the same for both players. The stage intro shows it big.</p></div>
       <div><h3>Undo and the stray-ball guard</h3><p>The match menu undoes the last shot, restarts the hole or the match, or quits. A swing under 40 mph from a full-shot lie asks STRAY BALL? so a dropped ball never costs a hole.</p></div>
-      <div><h3>Drop on the line</h3><p>Stuck behind a cliff or in the trees? Take a drop back on the hole's line for a stroke. If the game judges the lie dead, the drop is free.</p></div>
-      <div><h3>See the target</h3><p>A view from above when the green is over a ridge, and scenery that turns see-through when it stands between the camera and the ball.</p></div>
+      <div><h3>Hard ground, dead lies</h3><p>Rock, stone, cart path, wood and metal play hard: a ball off a rock can kick a long way, and statues, huts and towers are solid. Stuck behind a cliff? Take a drop back on the hole's line for a stroke. If no swing gets out, the game takes the free drop for you.</p></div>
+      <div><h3>Yards or metres</h3><p>Every distance, height, ball speed and wind on screen in yards, feet and mph, or in metres and km/h. The switch is on the main menu (<kbd>U</kbd>) and in Settings. A first start picks metres by itself on a PC set to a country that plays golf in metres.</p></div>
+      <div><h3>A clean screen</h3><p>A small aim map, a slim shot strip and almost nothing while the ball flies. <kbd>D</kbd> brings the full panels back. A view from above shows a green hidden over a ridge.</p></div>
       <div><h3>No shot clock</h3><p>Nothing times a player standing over a real ball, and no sound loops while you set up. The stroke cap (par plus three) keeps a bad hole short.</p></div>
     </div>
     <p style="margin-top:34px"><a class="btn btn-ghost" href="play.html"><span>All the rules and keys</span></a></p>
@@ -370,6 +400,7 @@
       <p class="lead" style="margin-top:18px">Sim Clash opens on a title screen, not a settings page, and a real swing is enough to get past it.</p>
       <ul class="ticks">
         <li><b>Versus.</b> Two players, head to head, one bay.</li>
+        <li><b>Rivals.</b> One player against a ladder of twelve computer players.</li>
         <li><b>Party, Bullseye, Trick Shot Duel.</b> Games for two to four, darts with a golf ball, and call-your-shot.</li>
         <li><b>Solo.</b> A tour of 3, 6 or all 12 stages for a score against par, or any single stage. Your best is kept.</li>
         <li><b>Practice.</b> Free play on any stage, closest to the pin, a putting challenge, up and down.</li>
@@ -400,7 +431,7 @@
       <li class="ball" style="--c:#ff5a1f">
         <span class="em" aria-hidden="true"><span>🚀</span></span>
         <h3>Rocket <span class="rar epic">epic</span></h3>
-        <p>Strap a booster to it. A normal drive flies 500 yards.</p>
+        <p>Strap a booster to it. Twice your drive, more on a gentle swing.</p>
       </li>
       <li class="ball" style="--c:#ffb300">
         <span class="em" aria-hidden="true"><span>🍯</span></span>
@@ -410,7 +441,7 @@
       <li class="ball" style="--c:#e53935">
         <span class="em" aria-hidden="true"><span>🧲</span></span>
         <h3>Magnet <span class="rar rare">rare</span></h3>
-        <p>The cup is three yards wide. Get it close and it drops.</p>
+        <p>A giant cup. Roll it close and it drops.</p>
       </li>
       <li class="ball" style="--c:#7fe3ff">
         <span class="em" aria-hidden="true"><span>🌪️</span></span>
@@ -425,7 +456,7 @@
       <li class="ball" style="--c:#c9d4ff">
         <span class="em" aria-hidden="true"><span>🌙</span></span>
         <h3>Moonball <span class="rar common">common</span></h3>
-        <p>Into orbit, down like a feather.</p>
+        <p>Sky high and down steep. About as far as a plain ball.</p>
       </li>
       <li class="ball" style="--c:#ff8a3d">
         <span class="em" aria-hidden="true"><span>🏀</span></span>
@@ -435,7 +466,7 @@
       <li class="ball" style="--c:#ff3d00">
         <span class="em" aria-hidden="true"><span>🔥</span></span>
         <h3>Fireball <span class="rar epic">epic</span></h3>
-        <p>Leaves hot and low, lands running. A hundred yards of roll.</p>
+        <p>Leaves hot, flies a third farther and lands running.</p>
       </li>
       <li class="ball" style="--c:#b8f4ff">
         <span class="em" aria-hidden="true"><span>👻</span></span>
@@ -450,7 +481,7 @@
       <li class="ball" style="--c:#9b5cff">
         <span class="em" aria-hidden="true"><span>🪀</span></span>
         <h3>Yo-Yo <span class="rar rare">rare</span></h3>
-        <p>Lands, bites, and rips back twenty yards. Fly it past the pin.</p>
+        <p>Lands, bites, and rolls straight back. Fly it past the pin.</p>
       </li>
       <li class="ball" style="--c:#39ff88">
         <span class="em" aria-hidden="true"><span>🛰️</span></span>
@@ -503,9 +534,9 @@
 <section class="sec" id="new">
   <div class="wrap">
     <div class="sec-head">
-      <p class="kicker">Also new</p>
+      <p class="kicker">More to play</p>
       <h2>More to hit. More to play.</h2>
-      <p class="lead">The same release that rebuilt the worlds filled them with things a real swing can hit, and added games for a whole family or a full bay.</p>
+      <p class="lead">The worlds are full of things a real swing can hit, and there are games for a whole family or a full bay.</p>
     </div>
     <div class="grid g3 feats">
       <article class="feat rise">
@@ -521,7 +552,7 @@
       <article class="feat rise">
         <img src="assets/shots/party-640.webp" srcset="assets/shots/party-640.webp 640w, assets/shots/party-1280.webp 1280w" sizes="(max-width: 640px) 92vw, (max-width: 1020px) 46vw, 390px" width="1280" height="720" loading="lazy" decoding="async" alt="The Party lobby: slots for up to four players in four colours, each with a HELP switch, the three formats Skins, Stroke race and Elimination, and 3, 6 or 9 holes.">
         <h3>Party, and handicaps</h3>
-        <p>Two to four players on one bay: <b>Skins</b> (ties carry over), <b>Stroke race</b> or <b>Elimination</b>, over 3, 6 or 9 holes. Each player can be given <b>HELP</b>, three levels of handicap: easier putting, an extra power-up, a forward tee. So a beginner can play a good golfer.</p>
+        <p>Two to four players on one bay: <b>Skins</b> (ties carry over), <b>Stroke race</b> or <b>Elimination</b>, over 3, 6 or 9 holes. Each player can be given <b>HELP</b>, three levels of handicap: easier putting, an extra power-up, a forward tee, and a lift for a slow or topped full swing. So a beginner can play a good golfer.</p>
       </article>
       <article class="feat rise">
         <img src="assets/shots/bullseye-640.webp" srcset="assets/shots/bullseye-640.webp 640w, assets/shots/bullseye-1280.webp 1280w" sizes="(max-width: 640px) 92vw, (max-width: 1020px) 46vw, 390px" width="1280" height="720" loading="lazy" decoding="async" alt="The Bullseye lobby: darts with a golf ball for 1 to 4 players, three arenas each drawn as a target, the games High score and Countdown, and 3, 5 or 7 rounds.">
@@ -548,7 +579,7 @@
     <div class="sec-head">
       <p class="kicker">Works with</p>
       <h2>Your launch monitor, honestly</h2>
-      <p class="lead">The game listens where GSPro's Open API listens (GSPro Open Connect, TCP port <!-- gen:lm-port -->921<!-- /gen:lm-port -->), and has a bridge for Foresight GC units built in. That is not the same as "anything that works with GSPro". Of the <!-- gen:lm-n-total -->30<!-- /gen:lm-n-total --> launch monitors we know about, <b><!-- gen:lm-n-tested -->1<!-- /gen:lm-n-tested --> has been tested on a real rig</b>: the developer's own. The rest are sorted by how sure we are.</p>
+      <p class="lead">The game listens where GSPro's Open API listens (GSPro Open Connect, TCP port <!-- gen:lm-port -->921<!-- /gen:lm-port -->), and has a bridge for Foresight GC units built in. That is not the same as "anything that works with GSPro". Of the <!-- gen:lm-n-total -->31<!-- /gen:lm-n-total --> launch monitors we know about, <b><!-- gen:lm-n-tested -->1<!-- /gen:lm-n-tested --> has been tested on a real rig</b>: the developer's own. The rest are sorted by how sure we are.</p>
     </div>
     <div class="tiers">
       <!-- gen:lm-summary -->
@@ -558,19 +589,19 @@
         <ul><li>Foresight GCQuad</li></ul>
       </div>
       <div class="tier t-expected">
-        <h3>Expected to work <span>8</span></h3>
-        <p>Its own connector is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet.</p>
-        <ul><li>Foresight GC3 / GCHawk / QuadMAX / Falcon</li><li>Bushnell Launch Pro</li><li>Square Golf (Home)</li><li>NVisage N1</li><li>Bullseye LM</li><li>GolfIn Idra</li><li>PiTrac</li><li>OpenFlight</li></ul>
+        <h3>Expected to work <span>9</span></h3>
+        <p>Its own connector or interface is documented to send Open Connect, or it is the same connector as a tested unit. Nobody has tried it with this game yet.</p>
+        <ul><li>Foresight GC3 / GCHawk / QuadMAX / Falcon</li><li>Bushnell Launch Pro</li><li>Square Golf (Home)</li><li>NVisage N1</li><li>Bullseye LM</li><li>GolfIn Idra</li><li>PiTrac</li><li>OpenFlight</li><li>OpenLaunch NOVA</li></ul>
       </div>
       <div class="tier t-community">
-        <h3>Community / unofficial <span>13</span></h3>
+        <h3>Community / unofficial <span>15</span></h3>
         <p>Needs an unofficial helper program between the launch monitor and the game. Untested here.</p>
-        <ul><li>Foresight GC2</li><li>Uneekor EYE XO / XO2 / EYE MINI / QED</li><li>Garmin Approach R10</li><li>Garmin Approach R50</li><li>FlightScope Mevo+ / Mevo Gen2 / Xi</li><li>SkyTrak / SkyTrak+</li><li>Rapsodo MLM2PRO</li><li>Square Golf Omni</li><li>Full Swing KIT</li><li>TrackMan</li><li>Voice Caddie Swing Caddie SC4 / SC4 Pro</li><li>TruGolf Apogee</li><li>ProTee VX</li></ul>
+        <ul><li>Foresight GC2</li><li>Uneekor EYE XO / XO2 / EYE MINI / QED</li><li>Garmin Approach R10</li><li>Garmin Approach R50</li><li>FlightScope Mevo+ / Mevo Gen2 / Xi</li><li>FlightScope X2</li><li>SkyTrak / SkyTrak+</li><li>Rapsodo MLM2PRO</li><li>Square Golf Omni</li><li>Full Swing KIT</li><li>TrackMan</li><li>Voice Caddie Swing Caddie SC4 / SC4 Pro</li><li>TruGolf Apogee</li><li>ProTee VX</li><li>GolfJoy GDS / GR / Spica</li></ul>
       </div>
       <div class="tier t-unsupported">
-        <h3>Not supported yet <span>8</span></h3>
+        <h3>Not supported yet <span>6</span></h3>
         <p>No way in that we know of. You can still play with test swings.</p>
-        <ul><li>FlightScope X3 / X2 / Mevo (original)</li><li>OpenLaunch NOVA</li><li>OptiShot Nova / BallFlight / Orbit</li><li>Golfzon WAVE</li><li>GolfJoy GDS / GR / Spica</li><li>VTrack</li><li>Bluetees RAINMAKER</li><li>Ernest Sports ES16 / ES Tour Plus</li></ul>
+        <ul><li>FlightScope X3 / Mevo (original)</li><li>OptiShot Nova / BallFlight / Orbit</li><li>Golfzon WAVE</li><li>VTrack</li><li>Bluetees RAINMAKER</li><li>Ernest Sports ES16 / ES Tour Plus</li></ul>
       </div>
     <!-- /gen:lm-summary -->
     </div>
