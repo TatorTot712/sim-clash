@@ -41,8 +41,8 @@ export function findFfmpeg(argv = process.argv) {
     walk(path.join(local, 'Microsoft', 'WinGet', 'Links'), 0);
     try { for (const d of fs.readdirSync(path.join(local, 'Microsoft', 'WinGet', 'Packages'))) if (/ffmpeg/i.test(d)) walk(path.join(local, 'Microsoft', 'WinGet', 'Packages', d), 3); } catch (_) { /* no winget packages */ }
   }
-  walk('C:\Program Files\ffmpeg', 2);
-  walk('C:\ffmpeg', 2);
+  walk('C:\\Program Files\\ffmpeg', 2);
+  walk('C:\\ffmpeg', 2);
   return found[0] || null;
 }
 

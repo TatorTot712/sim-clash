@@ -375,12 +375,21 @@ if (ONLY.includes('site')) {
   // the picture the lightbox shows while the video loads: a frame of the cut
   const sharp = require('sharp');
   const frame = path.join(WORK, 'site-poster.png');
-  run(ffmpeg, ['-ss', String(CUT.site.posterAt), '-i', src, '-frames:v', '1', frame]);
+  // posterAt: seconds into the trailer, or '<segment id>+<seconds>' (read from the timeline build wrote)
+  let posterAt = CUT.site.posterAt;
+  if (typeof posterAt === 'string') {
+    const [, id, off] = /^(.*?)([+-][\d.]+)?$/.exec(posterAt);
+    const tl = JSON.parse(fs.readFileSync(path.join(WORK, 'trailer-timeline.json'), 'utf8'));
+    const seg = tl.segments.find((x) => x.id === id);
+    if (!seg) throw new Error(`site: no segment '${id}' in the trailer for the poster`);
+    posterAt = seg.start + (off ? parseFloat(off) : 0);
+  }
+  run(ffmpeg, ['-ss', posterAt.toFixed(3), '-i', src, '-frames:v', '1', frame]);
   const poster = path.join(dir, 'trailer-poster.webp');
   await sharp(frame).resize(1280, 720).webp({ quality: 82 }).toFile(poster);
   console.log(`  ${path.relative(repo, poster)}: 1280 x 720, ${(fs.statSync(poster).size / 1e3).toFixed(0)} kB`);
   // the hero's loop: smaller than the media one (the home page's budget counts it)
-  buildLoop(CUT.site.loop || CUT.loop, { width: 960, height: 540, fps: 24, maxMB: 2.3, mp4: path.join(dir, 'loop.mp4'), webm: null, tag: 'site' });
+  buildLoop(CUT.site.loop || CUT.loop, { width: 960, height: 540, fps: 24, maxMB: 2.15, mp4: path.join(dir, 'loop.mp4'), webm: null, tag: 'site' });
 }
 
 if (want('thumbs')) {

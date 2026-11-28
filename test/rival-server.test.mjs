@@ -13,10 +13,15 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+// The throwaway data dir is named BEFORE anything loads lib/course.js, which reads
+// BIRDIE_DATA_DIR once, when it is first required (the hole builder below requires it).
+// Named later, the server looked for its stages in the repository's own data folder: there on
+// a developer's PC, missing on a clean checkout, where no stage would load.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ob-rival-'));
+process.env.BIRDIE_DATA_DIR = dataDir;
 const { buildCourse } = require('../tools/arcade-holes/courses.js');
 
 test('the rivals over HTTP: the ladder, a rival\'s turn, a stray swing, skip, the records, a rematch, a seat in a party', async () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ob-rival-'));
   fs.mkdirSync(path.join(dataDir, 'courses'));
   const stages = ['sakura-garden', 'pharaohs-gate', 'lagoon-island'], arenas = ['thunder-dome'];
   const entry = (id, i) => {

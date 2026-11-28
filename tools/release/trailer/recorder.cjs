@@ -27,6 +27,7 @@ const PORT = +flag('--port', 8341);
 const OC_PORT = +flag('--oc', 9972);
 for (const p of [PORT, OC_PORT]) if ([921, 8222, 9050].includes(p)) { console.error(`recorder: port ${p} belongs to the live game`); process.exit(2); }
 const SCRATCH = path.resolve(repo, flag('--scratch', path.join('.scratch', 'trailer')));
+if (path.resolve(SCRATCH, 'data') === path.resolve(repo, 'data')) { console.error('recorder: the data dir must be a scratch folder, never the repo\'s data/'); process.exit(2); }
 const DATA = path.join(SCRATCH, 'data');
 const OUT = path.resolve(repo, flag('--out', path.join(SCRATCH, 'raw')));
 const SCENES = path.resolve(flag('--scenes', path.join(__dirname, 'scenes.mjs')));
@@ -64,6 +65,7 @@ async function startServer() {
     BIRDIE_PORT: String(PORT), BIRDIE_OC_PORT: String(OC_PORT), BIRDIE_DATA_DIR: DATA,
     BIRDIE_ENRICH: '0', BIRDIE_SKY_PREFETCH: '0', BIRDIE_FORESIGHT: 'off', BIRDIE_NO_WATCH: '1',
     BIRDIE_WIND_SEED: windSeed,
+    BIRDIE_NO_UPDATE_CHECK: '1',   // a private server never asks GitHub (and the title shows no update chip)
     BIRDIE_VOICE_ENV: path.join(SCRATCH, 'no-such.env'),
     ELEVENLABS_API_KEY: '',
   };
@@ -231,7 +233,7 @@ function makeContext() {
     sleep: (ms) => sleep(FAST ? Math.min(ms, 30) : ms),
     realSleep: sleep,
     /** A fresh private server with this wind seed: the same seed and the same sequence of stages give the same winds, so a scene plays the same every time. */
-    async restartServer(seed) {
+    async restartServer(seed, { files = null } = {}) {
       try { sseAbort && sseAbort.abort(); } catch (_) { /* closed */ }
       disconnectMonitor();
       await stopServerAndWait();
@@ -240,9 +242,14 @@ function makeContext() {
       // a clean bay for every take: no roster, no trophies, no coins left by the take before
       // (only the private data dir; the stages and the skies in it are kept)
       for (const e of fs.readdirSync(DATA, { withFileTypes: true })) {
-        if (e.isFile() && !['arcade-tour.json', 'arcade-bundle.json'].includes(e.name)) fs.rmSync(path.join(DATA, e.name), { force: true });
+        if (e.isFile() && !['arcade-tour.json', 'arcade-bundle.json', 'course-cache.json'].includes(e.name)) fs.rmSync(path.join(DATA, e.name), { force: true });
         if (e.isDirectory() && e.name === 'voice') fs.rmSync(path.join(DATA, e.name), { recursive: true, force: true });
       }
+      // a staged save for the take (e.g. a ladder with some rivals beaten): { 'rivals.json': {...} }
+      // the bay has been set up once (the first-run launch-monitor wizard is not due): 'other', a
+      // connector that is not in the list, so no launch monitor is named anywhere
+      const staged = { 'launch-monitor.json': { version: 1, device: 'other', chosenAt: 1795800000000 }, ...(files || {}) };
+      for (const [name, body] of Object.entries(staged)) fs.writeFileSync(path.join(DATA, path.basename(name)), typeof body === 'string' ? body : JSON.stringify(body, null, 2));
       await startServer();
       await openEvents();
     },

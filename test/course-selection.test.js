@@ -9,6 +9,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+// The mirror tests below wait on AbortSignal.timeout (lib/abort.js), whose timer does not keep
+// Node alive. With nothing else pending (Node 22 on a clean machine: GitHub's runner) the
+// process ran out of work while a test was still waiting, and that test and every one after it
+// in this file was cancelled. An ordinary timer holds the process open until the file is done.
+const keepAlive = setInterval(() => {}, 250);
+test.after(() => clearInterval(keepAlive));
+
 // Must be set BEFORE requiring course.js: CACHE_DIR is a load-time const.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'birdie-selection-'));
 process.env.BIRDIE_DATA_DIR = dataDir;

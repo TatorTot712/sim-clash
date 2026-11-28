@@ -13,6 +13,7 @@
 // ordinary ball data (ball speed mph, launch deg, start direction deg, spin rpm, spin axis deg).
 import { players, forDistance, putt } from './lib.mjs';
 import { beta2Scenes, WATCH_REPLAY } from './scenes-beta2.mjs';
+import { beta4Scenes } from './scenes-beta4.mjs';
 
 // ---------- small helpers ----------
 const BANNER = "(() => { const b = document.querySelector('.mt-banner'); return b && !b.classList.contains('hidden') && b.classList.contains('mt-b-turn') ? (b.innerText || '').replace(/\\s+/g, ' ').trim() : ''; })()";
@@ -20,8 +21,8 @@ const SCREEN = "(() => { const s = document.querySelector('.mt-screen'); return 
 const who = (m) => (m && m.players.find((p) => p.id === m.currentPlayerId)) || null;
 const line = (m) => (m ? `${m.phase}${m.tiebreak ? ` r${m.tiebreak.round}` : ''} up=${(who(m) || {}).name || '-'} ${m.players.map((p) => `${p.name}:${p.strokes}${p.holed ? ' IN' : ` ${p.lie} ${p.distToPinYd}yd`}`).join(' | ')}` : 'no match');
 
-async function fresh(c, seed, { tapInFt = 8, names = ['Alex', 'Sam'] } = {}) {
-  await c.restartServer(seed);
+async function fresh(c, seed, { tapInFt = 3, names = ['Alex', 'Sam'], files = null } = {}) {
+  await c.restartServer(seed, { files });   // files: a staged save for the take (scenes-beta4.mjs stagedSave)
   await c.api('/api/arcade/reset', {});
   await c.api('/api/arcade/settings', { enabled: true, assist: { tapInFt } });   // SETTINGS > TAP-INS GIVEN (8 ft is the default)
   c.P = await players(c, names);
@@ -342,4 +343,6 @@ export const scenes = [
   },
   // ---------- 1.0.0-beta.2: gadgets, flyovers, party, Bullseye (scenes-beta2.mjs) ----------
   ...beta2Scenes({ fresh, who, line, untilPlay, turnBanner }),
+  // ---------- 1.0.0-beta.4: rivals, the Rocket walls (scenes-beta4.mjs) ----------
+  ...beta4Scenes({ fresh, who, line, untilPlay, turnBanner, WATCH_REPLAY }),
 ];
