@@ -83,7 +83,7 @@ const footer = () => `
   <div class="wrap foot-in">
     <div>
       <h2>Sim Clash</h2>
-      <p>A quick, video-game-style golf match for your launch monitor. A hobby project, free and open source under the MIT licence.</p>
+      <p>A quick, video-game-style golf match for your launch monitor. Free and open source under the MIT licence.</p>
       <p>Built on Open-Birdie: the original by Rooj Rin (<a href="https://github.com/rroojrooj/Open-Birdie" rel="noopener">rroojrooj/Open-Birdie</a>) and the fork by jordan-shilts (<a href="https://github.com/jordan-shilts/Open-Birdie" rel="noopener">jordan-shilts/Open-Birdie</a>) that Sim Clash is built on.</p>
     </div>
     <nav aria-label="Pages">

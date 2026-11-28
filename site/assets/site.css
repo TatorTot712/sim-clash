@@ -145,6 +145,7 @@ button.btn { font-family: var(--display); }
 .why .said::after { content: "\201D"; color: var(--p2); }
 .why .more p { color: var(--soft); font-size: 18px; margin: 0 0 .7em; }
 .why .more q { quotes: "\201C" "\201D"; color: #fff; }
+.why h2 { font-size: clamp(27px, 3.9vw, 46px); line-height: 1.08; margin: 0 0 18px; text-wrap: balance; }
 .why .sig { font-size: 15px; color: var(--muted); margin: 14px 0 0; }
 .why figure { margin: 0; }
 .why figure img { width: 100%; border: 3px solid #fff; box-shadow: -10px 10px 0 var(--p1), 10px -10px 0 var(--p2); }

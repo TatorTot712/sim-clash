@@ -213,8 +213,7 @@ Open-Birdie's own changelog, as it stood when this fork was made, follows below 
 - **The main menu fits again.** RIVALS made seven games in the left column and the seventh
   (PRACTICE) ran down into the key hints at the foot of the screen. The rows are a little
   shorter when there are seven.
-- **UNITS: YARDS or METRES** (SETTINGS). A player asked for it: "i have no clue how far 23 feet
-  or 60 yards is". METRES writes long distances in whole metres (164 YD reads 150 M), short
+- **UNITS: YARDS or METRES** (SETTINGS). Players asked for it. METRES writes long distances in whole metres (164 YD reads 150 M), short
   ones with a decimal (23 FT reads 7.0 M, under a metre in centimetres), heights in metres and
   ball speed and wind in km/h. It applies at once on every screen that is up and is
   remembered (`settings.json`, `units: 'yd' | 'metric'`). Only the text changes: every number
