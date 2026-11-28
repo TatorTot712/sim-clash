@@ -900,7 +900,7 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
     broadcast('match', matchState());
   }
   broadcast('state', game.state());
-  updatePlayerInfo();
+  updatePlayerInfo({ postShot: true });   // v2:connect connector profiles can replace the post-shot update
   postLeagueRound();
   return result;
 }
@@ -972,10 +972,10 @@ function predictRoute(res, fn) {
   }
 }
 
-function updatePlayerInfo() {
+function updatePlayerInfo(options) {
   if (!game.course) return;
   // the round's pin, or the practice target while on the range / in a mini game
-  oc.setPlayer({ DistanceToTarget: Math.round(game.state().distToPinYd) });
+  oc.setPlayer({ DistanceToTarget: Math.round(game.state().distToPinYd) }, options);
 }
 
 function deriveActivationSource(request) {

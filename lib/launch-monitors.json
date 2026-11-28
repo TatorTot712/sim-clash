@@ -1878,7 +1878,7 @@
     "open": [
       "The exact Message text of GSPro's 200 reply is not in the specification. The game sends \"Shot received successfully\" (the specification's description of code 200); two connectors' sources suggest GSPro says \"Ball Data received\". No connector that was read depends on it.",
       "Whether GSPro answers heartbeats is disputed. The game does (\"Heartbeat OK\"); no connector that was read is harmed by it.",
-      "Codes 202 (\"GSPro ready\") and 203 (\"GSPro round ended\") are not in the specification and are not sent.",
+      "Codes 202 and 203 are outside the published specification. For the standalone Square Golf connector (`SquareGolf`), Sim Clash sends `202 Ready` about two seconds after acknowledging a shot, in place of the usual post-shot player update. This lets Square resume ball acquisition with the same club.",
       "The game sends Club PT only when the player picks the putter. Connectors that switch a launch monitor into a putting mode on PT (Square, PiTrac, the MLM2PRO connector's webcam putting) are therefore never told that the ball is on the green.",
       "Units \"Meters\" is not handled: ball speed is taken as mph whatever Units says. BIRDIE_SPEED_SCALE corrects a connector that sends metres per second.",
       "The game accepts more than one connector at a time; GSPro reportedly accepts one."

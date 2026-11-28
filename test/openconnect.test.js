@@ -27,6 +27,25 @@ function collect(sock, count) {
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+test('Square gets Ready after a shot and keeps manual club updates', { timeout: 5000 }, async (t) => {
+  const oc = new OpenConnectServer(0);
+  oc.start();
+  await new Promise((resolve) => oc.server.once('listening', resolve));
+  t.after(() => oc.server.close());
+  const sock = net.connect(oc.server.address().port, '127.0.0.1');
+  t.after(() => sock.destroy());
+  const replies = collect(sock, 3);
+  oc.once('shot', () => oc.setPlayer({ DistanceToTarget: 40 }, { postShot: true }));
+  await new Promise((resolve) => sock.once('connect', resolve));
+  sock.write(JSON.stringify({ DeviceID: 'SquareGolf', ShotNumber: 1, BallData: { Speed: 60 } }));
+  const firstThree = await replies;
+  const clubUpdate = collect(sock, 1);
+  oc.setPlayer({ Club: 'PW' });
+  assert.deepEqual(firstThree.map(({ Code }) => Code), [201, 200, 202]);
+  assert.deepEqual(firstThree[2], { Code: 202, Message: 'Ready' });
+  assert.deepEqual((await clubUpdate)[0].Player, { Handed: 'RH', Club: 'PW', DistanceToTarget: 40 });
+});
+
 test('replies keep the GSPro shape and name the simulator', async (t) => {
   const oc = new OpenConnectServer(0);
   oc.start();
