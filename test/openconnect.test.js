@@ -27,6 +27,26 @@ function collect(sock, count) {
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+test('Square gets Ready in addition to the usual player updates', { timeout: 5000 }, async (t) => {
+  const oc = new OpenConnectServer(0);
+  oc.start();
+  await new Promise((resolve) => oc.server.once('listening', resolve));
+  t.after(() => oc.server.close());
+  const sock = net.connect(oc.server.address().port, '127.0.0.1');
+  t.after(() => sock.destroy());
+  const replies = collect(sock, 4);
+  oc.once('shot', () => oc.setPlayer({ DistanceToTarget: 40 }));
+  await new Promise((resolve) => sock.once('connect', resolve));
+  sock.write(JSON.stringify({ DeviceID: 'SquareGolf', ShotNumber: 1, BallData: { Speed: 60 } }));
+  const messages = await replies;
+  const clubUpdate = collect(sock, 1);
+  oc.setPlayer({ Club: 'PW' });
+  assert.deepEqual(messages.map(({ Code }) => Code), [201, 200, 201, 202]);
+  assert.deepEqual(messages[2].Player, { Handed: 'RH', Club: 'DR', DistanceToTarget: 40 });
+  assert.deepEqual(messages[3], { Code: 202, Message: 'Ready' });
+  assert.deepEqual((await clubUpdate)[0].Player, { Handed: 'RH', Club: 'PW', DistanceToTarget: 40 });
+});
+
 test('replies keep the GSPro shape and name the simulator', async (t) => {
   const oc = new OpenConnectServer(0);
   oc.start();
@@ -87,6 +107,35 @@ test('any other connector gets the whole player in every 201', async (t) => {
   assert.deepEqual(greeting.Player, { Handed: 'RH', Club: 'DR', DistanceToTarget: 1 }, 'never a distance of 0: connectors read that as "do not arm"');
   assert.deepEqual(distance.Player, { Handed: 'RH', Club: 'DR', DistanceToTarget: 172 });
   assert.deepEqual(club.Player, { Handed: 'RH', Club: 'I7', DistanceToTarget: 172 });
+});
+
+test('Square gets Ready on the new socket after reconnecting and resending', { timeout: 5000 }, async (t) => {
+  const oc = new OpenConnectServer(0);
+  oc.start();
+  await new Promise((resolve) => oc.server.once('listening', resolve));
+  t.after(() => oc.server.close());
+  const played = [];
+  oc.on('shot', (shot) => played.push(shot.shotNumber));
+  const shot = JSON.stringify({ DeviceID: 'SquareGolf', ShotNumber: 5, BallData: { Speed: 60 } });
+  const port = oc.server.address().port;
+
+  const first = net.connect(port, '127.0.0.1');
+  t.after(() => first.destroy());
+  const firstReplies = collect(first, 2);
+  first.write(shot);
+  assert.deepEqual((await firstReplies).map(({ Code }) => Code), [201, 200]);
+  const disconnected = new Promise((resolve) => oc.once('disconnected', resolve));
+  first.destroy();
+  await disconnected;
+
+  const second = net.connect(port, '127.0.0.1');
+  t.after(() => second.destroy());
+  const replies = collect(second, 3);
+  second.write(shot);
+  const messages = await replies;
+  assert.deepEqual(messages.map(({ Code }) => Code), [201, 200, 202]);
+  assert.deepEqual(messages[2], { Code: 202, Message: 'Ready' });
+  assert.deepEqual(played, [5]);
 });
 
 // A launch monitor that resends a shot after a dropped link (OpenFlight, when the
