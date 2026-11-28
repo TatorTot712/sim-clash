@@ -4,11 +4,19 @@
 // the test's own, and once for real: a tiny responder on this PC's own multicast, on a port
 // that is not the mDNS port. That last one is skipped where multicast does not work.
 
-const { test } = require('node:test');
+const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const EventEmitter = require('node:events');
 const mdns = require('../lib/mdns');
 const { udpPort, responder, multicastOrSkip } = require('./helpers/mdns-responder');
+
+// browse() stops on a timer that does not keep Node alive (lib/mdns.js: the game must be able
+// to quit while a search is running). With nothing else pending (Node 22 on a clean machine:
+// GitHub's runner) the process ran out of work while a test was still waiting on that timer,
+// and the test and every one after it in this file was cancelled. An ordinary timer holds the
+// process open until the file is done.
+const keepAlive = setInterval(() => {}, 250);
+after(() => clearInterval(keepAlive));
 
 const { TYPE } = mdns;
 const NOVA = '_openapi-nova._tcp.local';
