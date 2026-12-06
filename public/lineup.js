@@ -226,7 +226,7 @@ export class Lineup {
     this.condKey = cond;
     if (!this._dragging) this.aim = s.aimOffset || 0;
     if (newLie) { this.autoSpot = null; this.aimMap.setAuto(null); this._autoAimLie = !s.practice; this.planLayup = null; }
-    if (newLie) { this.mark = null; this.aimMap.setMark(null); }   // v5:clarity the aim mark is this lie's
+    if (newLie) { this.mark = null; this.aimMap.setMark(null); this._commitAim(); }   // v5:clarity the aim mark is this lie's
     this.aimMap.setDrop(s.canDrop && s.drop ? s.drop : null);   // v2:playability the rescue drop's ghost marker
     this.aimMap.setHole({
       ball: s.ball, pin: s.pin, baseAimDeg: base, aimOffset: this.aim,
@@ -299,13 +299,15 @@ export class Lineup {
     this.aimMap.setAim(this.aim);
     this.scene.setAim(s.aimDeg - (s.aimOffset || 0) + this.aim);
     this.predict({ debounce: 40 });
+    if (commit) this._commitAim();
+  }
+
+  _commitAim() {
     clearTimeout(this._aimT);
-    if (commit) {
-      this._aimT = setTimeout(() => {
-        fetch('/api/aim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset: this.aim }) })
-          .finally(() => { this._dragging = false; });
-      }, 220);
-    }
+    this._aimT = setTimeout(() => {
+      fetch('/api/aim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset: this.aim, markM: this.mark }) })
+        .finally(() => { this._dragging = false; });
+    }, 220);
   }
 
   // v2:playability how far the aim turns either side of the flag: 30 degrees, or the game's
@@ -338,7 +340,7 @@ export class Lineup {
   autoAim() {
     const a = this.pred?.aimAssist;
     if (!a || !Number.isFinite(a.offsetDeg)) return null;
-    this.setMark(null);   // v5:clarity AUTO's own spot is the target now
+    this.setMark(null, { commit: false });   // v5:clarity AUTO's own spot is the target now
     this.setAim(a.offsetDeg, { auto: this.pred.isPutt ? null : a.spot || null });
     if (this.pred.isPutt) return 'the cup, on the read';
     return SPOT_WORDS[a.spot?.kind] || 'the line to the pin';
@@ -458,11 +460,12 @@ export class Lineup {
   // ---- v5:clarity the aim mark and the readout (aim-readout.mjs) ----
   // The mark: a target the player puts on the aim line (a click on the map, or the up and
   // down keys) to read how far away it is. distM from the ball, or null: no mark. It is
-  // never limited by the club in hand, and it does not change the shot: the swing is real.
-  setMark(distM) {
+  // never limited by the club in hand; Kid Assist uses its yardage when enabled.
+  setMark(distM, { commit = true } = {}) {
     this.mark = Number.isFinite(distM) && distM > 0 ? distM : null;
     this.aimMap.setMark(this.mark);
     this._renderAimReadout();
+    if (commit) this._commitAim();
   }
 
   // the keys: nearer or farther by 5 yd steps; the first press starts from where this club
@@ -475,7 +478,7 @@ export class Lineup {
   }
 
   // back at the pin: the aim straight at it, the mark gone
-  aimAtPin() { this.setMark(null); this.setAim(0); }
+  aimAtPin() { this.setMark(null, { commit: false }); this.setAim(0); }
 
   // What the shot card says under TO PIN: how far the aim mark is (and what it plays like
   // when it sits higher or lower), the club in hand as a note when the mark is well past or

@@ -27,6 +27,9 @@
 .mt-opt-pair .mt-seg { flex-wrap: nowrap; }
 .mt-opt-pair .mt-seg button { padding: .1em 0 0; min-width: 0; }
 .mt-opt-pair .mt-help-sug { display: block; margin: .3em 0 0; width: max-content; }
+.mt-kid-speed { display: flex; align-items: center; gap: calc(var(--u) * .5); color: rgba(255, 255, 255, .68); font-size: calc(var(--u) * 1.1); letter-spacing: .08em; }
+.mt-kid-speed input { width: calc(var(--u) * 6.5); min-width: 0; height: calc(var(--u) * 3.2); padding: 0 calc(var(--u) * .4); border: 1px solid rgba(255, 255, 255, .22); border-radius: 2px; background: rgba(255, 255, 255, .08); color: #fff; font: inherit; text-align: center; }
+.mt-kid-speed input:focus { outline: 2px solid var(--mt-gold); outline-offset: 1px; }
 .mt-drawer { overflow-y: auto; scrollbar-width: none; }
 
 /* ---------------------------------------------------------------- the in-play header: a card per player

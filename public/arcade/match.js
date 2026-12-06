@@ -24,6 +24,14 @@ import { effectLine } from './ball-effects.js';   // v5:clarity what each ball d
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const DEFAULT_KID_ASSIST_MPH = 45;
+const MIN_KID_ASSIST_MPH = 10;
+const MAX_KID_ASSIST_MPH = 150;
+const normalizeKidAssistMph = (value) => {
+  if (value == null || (typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) return DEFAULT_KID_ASSIST_MPH;
+  const speed = Number(value);
+  return Number.isFinite(speed) ? Math.max(MIN_KID_ASSIST_MPH, Math.min(MAX_KID_ASSIST_MPH, Math.round(speed))) : DEFAULT_KID_ASSIST_MPH;
+};
 
 // ---------------------------------------------------------------- pure helpers (exported)
 
@@ -510,7 +518,7 @@ export class MatchUI {
     this.tour = null;         // the tour manifest
     this.tiers = TIER_FALLBACK;
     this.match = null;        // the last match state from the server (null: none)
-    this.pick = { a: null, b: null, format: 'quick', stage: 'random', tieRule: 'shootout', powerups: 'loadout', order: 'tour', hazardLosesHole: false, stakes: null, putting: 'assist', help: {} /* v3:modes { playerId: 1 | 2 | 3 }: a handicap */ };
+    this.pick = { a: null, b: null, format: 'quick', stage: 'random', tieRule: 'shootout', powerups: 'loadout', order: 'tour', hazardLosesHole: false, stakes: null, putting: 'assist', help: {} /* v3:modes { playerId: 1 | 2 | 3 }: a handicap */, kidAssist: {}, kidAssistMph: {} };
     try { Object.assign(this.pick, JSON.parse(localStorage.getItem(PICK_KEY) || '{}')); } catch (_) { /* first time, or private mode */ }
     this.lobbyUi = { open: false, picker: null, drawer: false, busy: false, fresh: false, error: '' };
     this.reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -557,6 +565,14 @@ export class MatchUI {
     this.root.append(this.menuChip, this.strayEl, this.menuEl);
     this._stray = null;
     this.root.addEventListener('click', (e) => { this._pickAt = performance.now(); this._click(e); });
+    this.root.addEventListener('change', (e) => {
+      const input = e.target && e.target.closest ? e.target.closest('[data-kid-assist-mph]') : null;
+      if (!input || this._screenKind !== 'lobby') return;
+      this.pick.kidAssistMph = { ...(this.pick.kidAssistMph || {}) };
+      this.pick.kidAssistMph[input.dataset.kidAssistMph] = normalizeKidAssistMph(input.value);
+      this._savePick();
+      this._renderLobby();
+    });
     // v2:voice a tiny tick as the pointer or the focus moves onto another lobby control (a run of them
     // sounds like a selector rolling: the audio engine varies each one). Never on top of a pick.
     this._hoverKey = null; this._pickAt = 0;
@@ -1599,16 +1615,27 @@ export class MatchUI {
     }
     // v3:modes HELP (a handicap) for each of the two players: OFF, or level 1 to 3 (lib/match.js HELP_LEVELS); kept by player, not by slot
     if (!pk.help || typeof pk.help !== 'object') pk.help = {};
+    if (!pk.kidAssist || typeof pk.kidAssist !== 'object' || Array.isArray(pk.kidAssist)) pk.kidAssist = {};
+    if (!pk.kidAssistMph || typeof pk.kidAssistMph !== 'object' || Array.isArray(pk.kidAssistMph)) pk.kidAssistMph = {};
     const helpOf = (p) => (p ? Math.max(0, Math.min(3, +pk.help[p.id] || 0)) : 0);
+    const kidAssistOf = (p) => Boolean(p && pk.kidAssist[p.id] === true);
+    const kidAssistMphOf = (p) => p ? normalizeKidAssistMph(pk.kidAssistMph[p.id]) : DEFAULT_KID_ASSIST_MPH;
     const helpRow = (p) => {
       if (!p) return '';
       const lv = helpOf(p), sug = this.suggested ? +this.suggested[p.id] || 0 : 0;
       return `<div class="mt-opt mt-opt-help" title="HELP 1: EASY PUTTING AND ONE MORE POWER-UP. HELP 2: ALSO A FORWARD TEE, 20% CLOSER. HELP 3: TWO MORE POWER-UPS AND A TEE 35% CLOSER."><span>HELP FOR ${esc(shout(p.name))}${sug && sug !== lv ? `<em class="mt-help-sug">SUGGESTED: ${sug}</em>` : ''}</span><div class="mt-seg">${[0, 1, 2, 3].map((v) => `<button type="button" class="${v === lv ? 'on' : ''}" data-opt="help:${esc(p.id)}" data-val="${v}">${v ? v : 'OFF'}</button>`).join('')}</div></div>`;
     };
+    const kidAssistRow = (p) => {
+      if (!p) return '';
+      const on = kidAssistOf(p);
+      const speed = kidAssistMphOf(p);
+      return `<div class="mt-opt mt-opt-kid" title="At the selected reference speed, carries about 95% of the aim mark yardage (or the pin distance when no mark is set). Softer and harder swings scale proportionally; horizontal launch angle is unchanged."><span>KID ASSIST FOR ${esc(shout(p.name))}</span><div class="mt-seg">${[[false, 'OFF'], [true, 'ON']].map(([value, label]) => `<button type="button" class="${value === on ? 'on' : ''}" data-opt="kidAssist:${esc(p.id)}" data-val="${value}" aria-pressed="${value === on}">${label}</button>`).join('')}</div><label class="mt-kid-speed">REFERENCE BALL SPEED<input type="number" min="${MIN_KID_ASSIST_MPH}" max="${MAX_KID_ASSIST_MPH}" step="1" value="${speed}" data-kid-assist-mph="${esc(p.id)}" aria-label="Kid Assist reference ball speed for ${esc(p.name)}"><span>MPH</span></label></div>`;
+    };
     const tier = this.tiers.find((t) => t.id === pk.stakes) || null;
     const seg = (key, opts) => `<div class="mt-seg">${opts.map(([val, label]) => `<button type="button" class="${String(pk[key] ?? '') === String(val) ? `on ${arr === `opt-${key}` ? 'mt-arrive' : ''}` : ''}" data-opt="${key}" data-val="${esc(val)}">${esc(label)}</button>`).join('')}</div>`;
     const summary = [pk.tieRule === 'halve' ? 'TIES HALVED' : 'TIES: SUDDEN DEATH', pk.powerups === 'off' ? 'NO POWER-UPS' : pk.powerups === 'unlimited' ? 'UNLIMITED POWER-UPS' : 'POWER-UP LOADOUT', pk.hazardLosesHole ? 'HAZARD LOSES HOLE' : '', pk.putting === 'easy' ? 'EASY PUTTING' : pk.putting === 'off' ? 'REAL PUTTING' : '', tier ? `STAKES ${fmt(tier.entryFee)}` : 'FRIENDLY',
-      ...[P(pk.a), P(pk.b)].filter((p) => helpOf(p)).map((p) => `HELP ${helpOf(p)}: ${shout(p.name)}`) /* v3:modes */].filter(Boolean).join(' · ');
+      ...[P(pk.a), P(pk.b)].filter((p) => helpOf(p)).map((p) => `HELP ${helpOf(p)}: ${shout(p.name)}`),   // v3:modes
+      ...[P(pk.a), P(pk.b)].filter(kidAssistOf).map((p) => `KID ASSIST: ${shout(p.name)} @ ${kidAssistMphOf(p)} MPH`)].filter(Boolean).join(' · ');
     const a = P(pk.a), b = P(pk.b);
     const can = a && b && a.id !== b.id && !this.active && !ui.busy;
     const html = `
@@ -1641,7 +1668,9 @@ export class MatchUI {
         <div class="mt-opt" title="How much the game helps a putt. ASSISTED: a decent putt drops, a poor one is a miss. EASY: more of them drop. REAL: your own stroke at the real cup."><span>PUTTING</span>${seg('putting', [['easy', 'EASY'], ['assist', 'ASSISTED'], ['off', 'REAL']])}</div>
         <div class="mt-opt"><span>STAKES</span>${seg('stakes', [['', 'FRIENDLY'], ...this.tiers.map((t) => [t.id, `${String(t.label || t.id).toUpperCase()} ${fmt(t.entryFee)}`])])}</div>
         <div class="mt-opt-pair">${helpRow(a)}${helpRow(b) /* v3:modes HELP for each of the two players, side by side */}</div>
+        <div class="mt-opt-pair">${kidAssistRow(a)}${kidAssistRow(b)}</div>
         <p class="mt-help-note">HELP IS A HANDICAP FOR ONE PLAYER. 1: EASY PUTTING AND ONE MORE POWER-UP. 2: ALSO A FORWARD TEE, 20% CLOSER. 3: TWO MORE POWER-UPS AND A TEE 35% CLOSER. EVERY LEVEL ALSO HELPS THE SWING: A SLOW BALL GOES FARTHER (UP TO +20, +35, +50%) AND A TOPPED ONE GETS UP, BOTH FADING OUT NEAR THE PIN; EVERY SHOT BUT A PUTT STARTS STRAIGHTER. THE SHOT CARD SHOWS YOUR REAL NUMBERS.</p>
+        <p class="mt-help-note">KID ASSIST: SET A REFERENCE BALL SPEED (45 MPH BY DEFAULT); AT THAT SPEED, CARRIES ABOUT 95% OF THE AIM MARK YARDAGE, OR THE PIN DISTANCE WHEN NO MARK IS SET. SOFTER OR HARDER SWINGS SCALE PROPORTIONALLY; HLA IS UNCHANGED.</p>
       </aside>`;
     const keepScroll = this.screen.querySelector('.mt-scards')?.scrollLeft || 0;
     this._show('lobby', html);
@@ -1727,6 +1756,8 @@ export class MatchUI {
       order: pk.order, tieRule: pk.tieRule, powerups: pk.powerups, stakes: pk.stakes || null, hazardLosesHole: !!pk.hazardLosesHole,
       putting: ['easy', 'assist', 'off'].includes(pk.putting) ? pk.putting : 'assist',
       help: Object.fromEntries([a, b].map((p) => [p.id, Math.max(0, Math.min(3, +(pk.help || {})[p.id] || 0))]).filter(([, v]) => v)),   // v3:modes
+      kidAssist: Object.fromEntries([a, b].filter((p) => pk.kidAssist && pk.kidAssist[p.id] === true).map((p) => [p.id, true])),
+      kidAssistMph: Object.fromEntries([a, b].filter((p) => pk.kidAssist && pk.kidAssist[p.id] === true).map((p) => [p.id, normalizeKidAssistMph(pk.kidAssistMph && pk.kidAssistMph[p.id])])),
     });
     ui.busy = false;
     if (out && out.match && (!this.match || this.match.id !== out.match.id)) this.onMatch(out.match);
@@ -1970,6 +2001,7 @@ export class MatchUI {
         this._cue((v === 'false' || v === 'off' || v === '' || v == null) && k !== 'putting' ? 'toggle-off' : 'toggle-on');   // v2:voice
         this.lobbyUi.arrive = `opt-${k}`;
         if (k.startsWith('help:')) { this.pick.help = { ...(this.pick.help || {}) }; if (+v) this.pick.help[k.slice(5)] = +v; else delete this.pick.help[k.slice(5)]; this._keepHelp(k.slice(5), v); /* v5:rival */ }   // v3:modes
+        else if (k.startsWith('kidAssist:')) { this.pick.kidAssist = { ...(this.pick.kidAssist || {}) }; if (v === 'true') this.pick.kidAssist[k.slice(10)] = true; else delete this.pick.kidAssist[k.slice(10)]; }
         else this.pick[k] = k === 'hazardLosesHole' ? v === 'true' : k === 'stakes' ? (v || null) : v;
         this._savePick(); this._renderLobby(); return;
       }

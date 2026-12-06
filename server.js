@@ -30,6 +30,7 @@ const { normalizeCourseSource } = require('./lib/course-identity');
 const { packageKeyFor, parsePackageKey } = require('./lib/course-package');
 const { prepareCourseCandidate } = require('./lib/resolved-course-package');
 const { Game, CLUB_FULL } = require('./lib/game');
+const { normalizeReferenceSpeedMph } = require('./lib/kid-assist');
 const { clubDelivery } = require('./lib/club-delivery');
 const { PRESETS, conditionsState, loadConditionsFile, saveConditionsFile } = require('./lib/conditions');
 const { createStageWind, seededRandom } = require('./lib/arcade-wind');   // v2:wind the wind rolled for every arcade hole
@@ -418,7 +419,9 @@ function matchSeen(st) {
   }
 }
 // Start a match: {playerIds: [slot 1, slot 2], format, stage?, order?, tieRule?, powerups?,
-// stakes?, hazardLosesHole?} (POST /api/match/start; a rematch passes the last one's again).
+// stakes?, hazardLosesHole?, kidAssist?: {playerId: true}, kidAssistMph?: {playerId: 10..150}}
+// (POST /api/match/start; a rematch passes the last one's options again; the reference speed
+// defaults to 45 mph).
 function startMatch(cfg) {
   if (match && match.active) throw new MatchError('A match is in play: quit it first', 409);   // v2:menu a message the lobby can show (it offers RESUME / QUIT)
   if (game.leagueRound) throw new MatchError('Finish or leave the league round first', 409);
@@ -441,6 +444,8 @@ function startMatch(cfg) {
   }
   // v3:modes help: { <playerId>: level 0 to 3 | { charges, tee, putting } } (a handicap; lib/match.js HELP_LEVELS)
   const helpOf = (id) => (cfg.help && typeof cfg.help === 'object' && cfg.help[id] != null ? cfg.help[id] : undefined);
+  const kidAssistOf = (id) => Boolean(cfg.kidAssist && typeof cfg.kidAssist === 'object' && cfg.kidAssist[id] === true);
+  const kidAssistMphOf = (id) => normalizeReferenceSpeedMph(cfg.kidAssistMph && typeof cfg.kidAssistMph === 'object' && !Array.isArray(cfg.kidAssistMph) ? cfg.kidAssistMph[id] : undefined);
   const staked = !party && !(cfg.stakes == null || cfg.stakes === false || cfg.stakes === '');   // v3:modes a party is always a friendly: no entry fee is held
   const tier = staked ? tierFor(cfg.stakes) : null;
   if (staked && !tier) throw new MatchError('No such stakes tier');
@@ -454,7 +459,7 @@ function startMatch(cfg) {
     game,
     tour: matchTour(),
     timeouts: MATCH_TIMEOUTS,
-    players: pls.map((x) => ({ id: x.id, name: x.name, initials: initials(x.name), handicap: x.handicap, profile: matchProfile(x.id), help: x.rival ? undefined : helpOf(x.id) /* v3:modes */, ...(x.rival ? { rival: x.rival } : {}) /* v5:rival */ })),
+    players: pls.map((x) => ({ id: x.id, name: x.name, initials: initials(x.name), handicap: x.handicap, profile: matchProfile(x.id), help: x.rival ? undefined : helpOf(x.id) /* v3:modes */, kidAssist: !x.rival && kidAssistOf(x.id), kidAssistMph: !x.rival && kidAssistOf(x.id) ? kidAssistMphOf(x.id) : undefined, ...(x.rival ? { rival: x.rival } : {}) /* v5:rival */ })),
     options: {
       format: cfg.format, holes: cfg.holes, stage: cfg.stage, order: cfg.order, tieRule: cfg.tieRule, powerups: cfg.powerups,
       ...(Array.isArray(cfg.stages) && cfg.stages.length ? { stages: cfg.stages } : {}),   // v5:rival a rival's own stages, its home stage first
@@ -935,6 +940,7 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
     free = shooter.free === true;
     game.shotMods = arcade.enabled || pu || shooter.curses.length ? arcade.shotMods(pu, { curses: shooter.curses, putting: shooter.putting || match.putting /* v3:modes a handicapped player's own putting level */ }) : null;   // v2:playability the match's own putting assist (lib/match.js putting)
     if (shooter.help) game.shotMods = { ...(game.shotMods || {}), help: shooter.help };   // v5:rival a helped player's swing help (lib/handicap.js): the boost, the lift, the straightener
+    if (shooter.kidAssist) game.shotMods = { ...(game.shotMods || {}), kidAssist: true, kidAssistMph: shooter.kidAssistMph };
   } else if (ownerShot) {   // v3:modes the mode says what the ball is (never the bay's shelf)
     pu = ownerShot.armed || null;
     free = ownerShot.free === true;
@@ -945,6 +951,9 @@ function playShot(ballData, clubName, clubData = null, source = null) {   // v2:
     free = Boolean(freeBall);
     pu = freeBall || (boosted ? arcade.consumeArmed() : null);
     game.shotMods = boosted ? arcade.shotMods(pu) : null;
+    if (solo && solo.kind !== 'free' && solo.acceptsSwing && !game.practice && arcade.assist.kidAssist) {
+      game.shotMods = { ...(game.shotMods || {}), kidAssist: true, kidAssistMph: arcade.assist.kidAssistMph };
+    }
   }
   let result;
   try { result = game.handleShot(ballData, clubName); } finally { game.shotMods = null; }
@@ -1513,6 +1522,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/aim') {
         game.setAimOffset(body.offset);
+        if ('markM' in body) game.setAimPointM(body.markM);
         broadcast('state', game.state());
         return json(res, { ok: true });
       }
@@ -1520,7 +1530,8 @@ const server = http.createServer(async (req, res) => {
       //   /api/match/start     {playerIds: [a, b], format: quick|bo3|bo9, stage?: id|'random'|'current',
       //                         order?: tour|shuffle, tieRule?: shootout|halve, powerups?: loadout|unlimited|off,
       //                         putting?: easy|assist|off (the putting assist of this match; default assist),
-      //                         stakes?: null|tier, hazardLosesHole?}
+      //                         stakes?: null|tier, hazardLosesHole?, kidAssist?: {playerId: true},
+      //                         kidAssistMph?: {playerId: reference ball speed in mph}}
       //   /api/match/ready     {}  the intro screens are done: tee off
       //   /api/match/continue  {}  leave the hole-result screen
       //   /api/match/arm       {playerId, id|null}  a ball for their next shot, or a trick on the opponent
@@ -1540,14 +1551,18 @@ const server = http.createServer(async (req, res) => {
             if (!match) throw new MatchError('No match to play again', 409);
             if (match.active) throw new MatchError('A match is in play: quit it first', 409);
             const last = match.config();
-            startMatch({ ...last.options, playerIds: last.players.map((x) => x.id), help: Object.fromEntries(last.players.map((x) => [x.id, x.help])) /* v3:modes */ });
+            startMatch({ ...last.options, playerIds: last.players.map((x) => x.id), help: Object.fromEntries(last.players.map((x) => [x.id, x.help])) /* v3:modes */,
+              kidAssist: Object.fromEntries(last.players.filter((x) => x.kidAssist).map((x) => [x.id, true])),
+              kidAssistMph: Object.fromEntries(last.players.filter((x) => x.kidAssist).map((x) => [x.id, x.kidAssistMph])) });
           } else if (p === '/api/match/restart') {
             // v2:menu the match menu's RESTART MATCH: the same players and options from the top,
             // whatever the match in play is doing (rematch is for a finished one)
             if (!match) throw new MatchError('No match to restart', 409);
             const last = match.config();
             dropMatch();
-            startMatch({ ...last.options, playerIds: last.players.map((x) => x.id), help: Object.fromEntries(last.players.map((x) => [x.id, x.help])) /* v3:modes */ });
+            startMatch({ ...last.options, playerIds: last.players.map((x) => x.id), help: Object.fromEntries(last.players.map((x) => [x.id, x.help])) /* v3:modes */,
+              kidAssist: Object.fromEntries(last.players.filter((x) => x.kidAssist).map((x) => [x.id, true])),
+              kidAssistMph: Object.fromEntries(last.players.filter((x) => x.kidAssist).map((x) => [x.id, x.kidAssistMph])) });
           } else if (p === '/api/match/grant') {
             // top up profiles: {coins, playerIds?} (every player on the roster when none are named)
             const coins = Math.round(Number(body.coins));
@@ -1600,7 +1615,7 @@ const server = http.createServer(async (req, res) => {
       // The arcade layer (lib/arcade.js, docs/arcade.md):
       //   /api/arcade/arm       {id}: arm a power-up for the next ball ({id: null}: put it back)
       //   /api/arcade/reset     wipe coins, xp, streak and inventory (settings stay)
-      //   /api/arcade/settings  {enabled?, assist?: {putting?, dispersion?, tapInFt?}}
+      //   /api/arcade/settings  {enabled?, assist?: {putting?, dispersion?, tapInFt?, kidAssist?, kidAssistMph?}}
       // Every change broadcasts 'arcade-state' with the snapshot GET /api/arcade gives.
       if (p === '/api/arcade/arm' || p === '/api/arcade/settings') {
         // While a match is in play the dock arms for whoever is up, from their match loadout

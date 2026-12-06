@@ -149,8 +149,8 @@ segmented($('seg-sky'), SKY_ORDER.map((k) => [k, k === 'golden' ? 'Golden' : k =
 // ---------- lining up: conditions, aim map, prediction ----------
 const conditions = new ConditionsUI({ onOpen: () => closeMenu() });
 const aimMap = new AimMap($('aim-canvas'), {
-  onAim: (v, mark) => { lineup.setMark(mark); lineup.setAim(v, { commit: false }); },   // v5:clarity the map also says how far out the pointer is: the aim mark
-  onAimEnd: (v, mark) => { lineup.setMark(mark); lineup.setAim(v); },
+  onAim: (v, mark) => { lineup.setMark(mark, { commit: false }); lineup.setAim(v, { commit: false }); },   // v5:clarity the map also says how far out the pointer is: the aim mark
+  onAimEnd: (v, mark) => { lineup.setMark(mark, { commit: false }); lineup.setAim(v); },
   onPlan: (pt) => lineup.setLayup(pt),
 });
 const lineup = new Lineup({

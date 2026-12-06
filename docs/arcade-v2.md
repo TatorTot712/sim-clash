@@ -189,6 +189,14 @@ helped player starts, and an **H** with the level sits beside their name.
 The lobby **suggests** a level from the players' records (a ring round it, and SUGGESTED).
 It never sets one: nothing changes until somebody presses it.
 
+## Kid Assist
+
+Optional per player in the versus lobby's **OPTIONS**. Choose a reference ball speed from
+10 to 150 mph (45 mph by default). At that speed, a full shot is calibrated to carry about
+95% of the aim mark yardage, or the current distance to the pin when no mark is set;
+softer and harder swings scale proportionally.
+Kid Assist changes speed only, leaves HLA alone, and does not alter putts.
+
 ## Bullseye (one to four players)
 
 Darts with a golf ball, on the three arenas (Bullseye Bay 115 yd, Thunder Dome 140 yd, Ice
