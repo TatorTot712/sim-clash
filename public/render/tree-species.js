@@ -139,6 +139,18 @@ export const TREE_WORLDS = Object.freeze({
     ],
     fx: { uplight: ['#ff5a1e', 0.5], accentGlow: 1.6, bark: [0.42, 0.36, 0.34] },
   }),
+  moon: W({
+    trees: [
+      { species: 'snag', weight: 5, tall: 0.2, leaf: '#747b86', accent: '#b9c8d8', height: 1.0, crown: 1.0 },
+      { species: 'street', weight: 2, tall: -0.2, leaf: '#5d6b78', accent: '#b9d7ff', height: 0.85, crown: 1.05 },
+    ],
+    under: [
+      { plant: 'rock', weight: 6, leaf: '#9da5af', size: [0.6, 2.0], reach: [0.5, 2.4] },
+      { plant: 'scrub', weight: 2, leaf: '#68736f', accent: '#aeb8b0', size: [0.5, 1.2], reach: [0.5, 2.0] },
+      { plant: 'grass', weight: 3, leaf: '#7a8290', accent: '#c7d4df', size: [0.4, 0.8], reach: [0.5, 2.2] },
+    ],
+    fx: { uplight: ['#91adff', 0.7], accentGlow: 1.2, lit: true },
+  }),
   neon: W({
     trees: [
       { species: 'street', weight: 1, tall: 0, leaf: '#2f9a62', accent: '#ffe9a8', height: 0.9, crown: 1.0 },

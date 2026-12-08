@@ -86,7 +86,7 @@ const SLIM_PROP_KINDS = Object.freeze(['palm', 'cactus', 'pine', 'sakura-tree', 
   'led-board', 'ad-board', 'barrier']);   // v3:stadium low boards beside the play
 
 // Stage metadata (docs/dev/arcade-v2-contract.md section 1): what a hole file's `stage` may say.
-const THEMES = Object.freeze(['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'stadium']);
+const THEMES = Object.freeze(['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'moon', 'stadium']);
 const STAGE_ROLES = Object.freeze(['match', 'tiebreak']);
 const TIMES_OF_DAY = Object.freeze(['day', 'golden', 'dusk', 'night']);
 const CONDITIONS = Object.freeze(['calm', 'breezy', 'windy']);

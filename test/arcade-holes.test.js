@@ -441,15 +441,15 @@ test('normalizeStage says what is wrong with a hole file\'s stage', () => {
   wrong({ freeBall: 7 }, /freeBall must be a ball id/);
   for (const wind of [{ min: 12, max: 8 }, { min: -1, max: 8 }, { min: 5, max: 36 }, { min: 5 }, { min: '5', max: 9 }, [5, 9], 12, 'windy']) wrong({ wind }, /wind must be { min, max } in mph with 0 <= min <= max <= 35/);
   wrong({ name: ' ' }, /name is missing/);
-  wrong({ theme: 'moon' }, /theme must be one of tropical, canyon, links, volcano, alpine, sakura, jungle, desert, neon, stadium/);
+  wrong({ theme: 'moon-invalid' }, /theme must be one of tropical, canyon, links, volcano, alpine, sakura, jungle, desert, neon, moon, stadium/);
   wrong({ origin: { lat: 95, lon: 0 } }, /origin needs a finite/);
   wrong({ conditions: 'stormy' }, /conditions must be one of calm, breezy, windy/);
   wrong({ timeOfDay: 'noon' }, /timeOfDay must be one of day, golden, dusk, night/);
   wrong({ blurb: 'x'.repeat(90) }, /blurb must be a line of under 90 characters/);
   wrong({ difficulty: 4 }, /difficulty must be 1, 2 or 3/);
-  wrong({ theme: 'moon', difficulty: 0 }, /theme must be.*; difficulty must be/);
+  wrong({ theme: 'moon-invalid', difficulty: 0 }, /theme must be.*; difficulty must be/);
   assert.throws(() => L.normalizeStage(null, 'my-hole'), /my-hole: stage: stage must be an object/);
-  assert.equal(L.THEMES.length, 10);
+  assert.equal(L.THEMES.length, 11);
   // the ball ids are the arcade layer's (when it is in this tree)
   let powerups = null;
   try { powerups = require('../lib/arcade').POWERUPS; } catch (_) { /* no arcade layer */ }
@@ -622,7 +622,7 @@ test('a hole file that throws or fails validation fails loudly, alone: the other
     fs.writeFileSync(path.join(holes, 'broken-syntax.js'), 'module.exports = {;\n');
     fs.writeFileSync(path.join(holes, 'throws.js'), 'throw new Error("the designer left a mess");\n');
     fs.writeFileSync(path.join(holes, 'wrong-id.js'), `module.exports = require(${real('lagoon-island')});\n`);
-    fs.writeFileSync(path.join(holes, 'bad-stage.js'), `const r = require(${real('lagoon-island')});\nmodule.exports = { ...r, id: 'bad-stage', stage: { ...r.stage, number: 6, order: 6, theme: 'moon' } };\n`);
+    fs.writeFileSync(path.join(holes, 'bad-stage.js'), `const r = require(${real('lagoon-island')});\nmodule.exports = { ...r, id: 'bad-stage', stage: { ...r.stage, number: 6, order: 6, theme: 'moon-invalid' } };\n`);
     fs.writeFileSync(path.join(holes, 'zz-same-number.js'), `const r = require(${real('thunder-dome')});\nmodule.exports = { ...r, id: 'zz-same-number', stage: { ...r.stage, order: 3 } };\n`);
     fs.writeFileSync(path.join(holes, 'zz-same-order.js'), `const r = require(${real('thunder-dome')});\nmodule.exports = { ...r, id: 'zz-same-order', stage: { ...r.stage, number: 23 } };\n`);
     // loads, but its pin is not on a green: fails validation when built

@@ -52,6 +52,7 @@ export const THEMES = {
   desert: { a: '#ffcb5c', b: '#b5651d', glow: '#fff1c4' },
   neon: { a: '#d640ff', b: '#0c1a72', glow: '#3df5ff' },
   stadium: { a: '#ffd21f', b: '#1b2b55', glow: '#fff6c9' },
+  moon: { a: '#dfeaff', b: '#39455f', glow: '#a9c8ff' },
   current: { a: '#5ad17a', b: '#1c5f46', glow: '#e4ffc4' },
 };
 export const themeOf = (stage) => THEMES[stage && stage.theme] || THEMES.current;
@@ -68,6 +69,7 @@ const SIL = {
   desert: '<path d="M20 200L150 50l130 150z"/><path d="M220 200l90-100 90 100z"/>',
   neon: '<path d="M0 200v-80h36V80h30v40h20V40h44v90h24V70h36v60h22V20h40v110h26V90h34v40h20V60h36v70h32v70z"/>',
   stadium: '<path d="M0 200v-50q200-70 400 0v50z"/><path d="M40 140V40h8v100zM352 140V40h8v100zM28 28h32v16H28zM340 28h32v16h-32z"/>',
+  moon: '<path d="M0 200q100-64 200-36t200-24v60z"/><circle cx="200" cy="92" r="72"/><circle cx="226" cy="70" r="12" fill="var(--mt-bg)"/><circle cx="162" cy="108" r="18" fill="var(--mt-bg)"/><circle cx="218" cy="126" r="8" fill="var(--mt-bg)"/>',
   current: '<path d="M0 200q100-70 200-40t200-20v60z"/><path d="M296 150V40h5v110z"/><path d="M301 42l44 16-44 18z"/>',
 };
 export const silhouette = (theme) => `<svg class="mt-sil" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${SIL[theme] || SIL.current}</svg>`;

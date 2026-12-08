@@ -275,7 +275,7 @@ test('props: scaled to its height and stood on its base', () => {
 // ---------------------------------------------------------------- themes
 // The contract's lists (docs/dev/arcade-v2-contract.md, "Themes and props", and the second
 // wave of prop kinds in its addenda).
-const CONTRACT_THEMES = ['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'stadium'];
+const CONTRACT_THEMES = ['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'moon', 'stadium'];
 const CONTRACT_PROP_KINDS = [
   'lighthouse', 'palm', 'volcano', 'rock-arch', 'cactus', 'mesa', 'pine', 'snowman', 'cabin', 'ice-spire', 'lava-rock',
   'lava-fall', 'sakura-tree', 'torii', 'pagoda', 'stone-lantern', 'bridge', 'temple', 'idol', 'pyramid', 'obelisk', 'sphinx',
@@ -304,7 +304,8 @@ test('themes: the contract\'s ten, and its four times of day', () => {
   assert.deepEqual([...TIMES_OF_DAY], ['day', 'golden', 'dusk', 'night']);
   assert.deepEqual(Object.keys(ARCADE_THEMES), CONTRACT_THEMES);
   assert.equal(parseTheme(' Volcano '), 'volcano');
-  for (const v of [undefined, null, '', 'moon', 'arcade', 7, {}]) assert.equal(parseTheme(v), null);
+  for (const v of [undefined, null, '', 'moon-invalid', 'arcade', 7, {}]) assert.equal(parseTheme(v), null);
+  assert.equal(parseTheme(' Moon '), 'moon');
   assert.equal(parseTimeOfDay('NIGHT'), 'night');
   for (const v of [undefined, null, '', 'noon', 3]) assert.equal(parseTimeOfDay(v), 'day');
 });
@@ -345,7 +346,8 @@ test('themes: every theme at every time of day resolves to a complete look', () 
 
 test('themes: no theme, an unknown theme and tropical by day are the arcade look itself', () => {
   assert.equal(resolveLook(null, 'night'), ARCADE_LOOK);
-  assert.equal(resolveLook('moon', 'dusk'), ARCADE_LOOK);
+  assert.equal(resolveLook('moon', 'dusk').theme, 'moon');
+  assert.equal(resolveLook('moon', 'dusk').timeOfDay, 'night');
   assert.equal(resolveLook(undefined), ARCADE_LOOK);
   assert.equal(resolveLook('tropical', 'day'), ARCADE_LOOK);
   assert.equal(resolveLook('tropical'), ARCADE_LOOK);
@@ -353,7 +355,7 @@ test('themes: no theme, an unknown theme and tropical by day are the arcade look
   // what a course asks for
   assert.equal(courseTheme({ name: 'Old' }, null), null);
   assert.equal(courseTheme({ arcade: { id: 'arcade-classics', formatVersion: 1 } }, null), null);
-  assert.equal(courseTheme({ arcade: { theme: 'moon', timeOfDay: 'night' } }, null), null);
+  assert.deepEqual(courseTheme({ arcade: { theme: 'moon', timeOfDay: 'night' } }, null), { theme: 'moon', timeOfDay: 'night' });
   assert.deepEqual(courseTheme({ arcade: { theme: 'volcano', timeOfDay: 'dusk' } }, null), { theme: 'volcano', timeOfDay: 'dusk' });
   assert.deepEqual(courseTheme({ arcade: { theme: 'alpine' } }, null), { theme: 'alpine', timeOfDay: 'day' });
   // a course without a theme is painted exactly as before themes existed
@@ -444,7 +446,7 @@ test('themes: ?theme=&tod= forces a theme on whatever course is loaded', () => {
     assert.deepEqual(courseTheme({ arcade: { theme: 'desert', timeOfDay: 'golden' } }), { theme: 'desert', timeOfDay: 'night' });
     assert.deepEqual(courseTheme({}), { theme: 'tropical', timeOfDay: 'night' });
     setLookThemeOverride('moon');
-    assert.equal(courseTheme({ name: 'Anything' }), null, 'an unknown override is no override');
+    assert.deepEqual(courseTheme({ name: 'Anything' }), { theme: 'moon', timeOfDay: 'night' });
   } finally { setLookThemeOverride(null); }
   assert.equal(courseTheme({ name: 'Anything' }), null);
 });

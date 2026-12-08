@@ -547,13 +547,14 @@ const SETS = {
   'sky-fortress': ['courtyard-x3', 'great-bombard', 'bombard-muzzle', 'siege-ladder', 'powder-trail', 'keep-coins'],
   'dragons-spine': ['dragons-step', 'jaw-vent', 'jaw-vent-west', 'jaw-vent-east', 'dragons-tail', 'terrace-x2', 'spine-coins'],
   'summit-express': ['headwall-step', 'blue-ice', 'snowman-west', 'snowman-east', 'ice-ramp', 'express-coins'],
+  'lunar-landing': ['lunar-coins', 'lunar-boost', 'lunar-drive-x2'],
   'bullseye-bay': ['bay-coins'],
   'thunder-dome': ['dome-coins'],
   'ice-pick': ['summit-coins'],
 };
 
 test('every stage builds and validates with its gadgets: three to eight on a match stage, only a coin trail in an arena', () => {
-  assert.equal(MATCH.length, 12);
+  assert.equal(MATCH.length, 13);
   assert.equal(ARENAS.length, 3);
   const used = new Set();
   for (const id of [...MATCH, ...ARENAS]) {
