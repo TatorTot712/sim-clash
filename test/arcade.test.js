@@ -233,11 +233,11 @@ test('Game.shotMods: null changes nothing; a power-up changes the launch after v
 });
 
 test('assists: dispersion straightens every shot but a putt; tap-ins replace the gimme', () => {
-  assert.deepEqual(A.ASSIST_DEFAULTS, { putting: 'easy', dispersion: 0.6, tapInFt: 3 });   // (8 ft until v6: the owner asked for a real tap-in)
+  assert.deepEqual(A.ASSIST_DEFAULTS, { putting: 'easy', dispersion: 0.6, tapInFt: 3, kidAssist: false, kidAssistMph: 45 });   // (8 ft until v6: the owner asked for a real tap-in)
   const mods = A.modifiersFor(null, { dispersion: 0.5, tapInFt: 8 });
   assert.equal(mods.id, null);
   assert.equal(mods.gimmeFt, 8);
-  assert.deepEqual(mods.assist, { putting: 'easy', dispersion: 0.5, tapInFt: 8 });
+  assert.deepEqual(mods.assist, { putting: 'easy', dispersion: 0.5, tapInFt: 8, kidAssist: false, kidAssistMph: 45 });
 
   const g = new Game();
   g.setCourse(course());
@@ -274,8 +274,12 @@ test('assists: dispersion straightens every shot but a putt; tap-ins replace the
   assert.equal(none.handleShot(putt, 'PT').holed, false);
 
   // validation
-  assert.deepEqual(A.normalizeAssist({ putting: 'OFF', dispersion: 7, tapInFt: -2 }), { putting: 'off', dispersion: 1, tapInFt: 0 });
-  assert.deepEqual(A.normalizeAssist({ dispersion: '0.25' }, { putting: 'assist', dispersion: 1, tapInFt: 3 }), { putting: 'assist', dispersion: 0.25, tapInFt: 3 });
+  assert.deepEqual(A.normalizeAssist({ putting: 'OFF', dispersion: 7, tapInFt: -2 }), { putting: 'off', dispersion: 1, tapInFt: 0, kidAssist: false, kidAssistMph: 45 });
+  assert.deepEqual(A.normalizeAssist({ dispersion: '0.25' }, { putting: 'assist', dispersion: 1, tapInFt: 3 }), { putting: 'assist', dispersion: 0.25, tapInFt: 3, kidAssist: false, kidAssistMph: 45 });
+  assert.deepEqual(A.normalizeAssist({ kidAssist: true, kidAssistMph: 60 }), { ...A.ASSIST_DEFAULTS, kidAssist: true, kidAssistMph: 60 });
+  assert.equal(A.normalizeAssist({ kidAssistMph: 180 }).kidAssistMph, 150);
+  assert.throws(() => A.normalizeAssist({ kidAssist: 'on' }), (e) => e instanceof A.ArcadeError && e.code === 'BAD_ASSIST');
+  assert.throws(() => A.normalizeAssist({ kidAssistMph: 'fast' }), (e) => e instanceof A.ArcadeError && e.code === 'BAD_ASSIST');
   assert.deepEqual(A.normalizeAssist(null), A.ASSIST_DEFAULTS);
   assert.throws(() => A.normalizeAssist({ putting: 'magic' }), (e) => e instanceof A.ArcadeError && e.code === 'BAD_ASSIST');
   assert.throws(() => A.normalizeAssist({ dispersion: 'lots' }), (e) => e.code === 'BAD_ASSIST');
@@ -542,7 +546,7 @@ test('arcade.json: every change is saved and read back; a missing or broken file
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).state.armed, 'magnet');
   assert.equal(s.consumeArmed(), 'magnet');
   for (let i = 0; i < 25; i++) s.applyShot(G('GREAT', 100, 10), { powerupUsed: i === 0 ? 'magnet' : null, shotId: i + 1 });
-  s.setAssist({ putting: 'assist', dispersion: 0.8, tapInFt: 4 });
+  s.setAssist({ putting: 'assist', dispersion: 0.8, tapInFt: 4, kidAssist: true, kidAssistMph: 60 });
   s.setEnabled(false);
   assert.equal(s.history.length, 20, 'the last 20 shots');
   assert.deepEqual(s.history[0], { shotId: 25, grade: 'GREAT', points: 100, powerup: null, at: s.history[0].at });
@@ -551,7 +555,7 @@ test('arcade.json: every change is saved and read back; a missing or broken file
   const back = new A.ArcadeState({ dataDir: dir, log: quiet });
   assert.deepEqual(back.snapshot(), s.snapshot());
   assert.deepEqual([back.enabled, back.coins, back.xp, back.level, back.streak, back.shots], [false, 250, 2500, 2, 25, 25]);
-  assert.deepEqual(back.assist, { putting: 'assist', dispersion: 0.8, tapInFt: 4 });
+  assert.deepEqual(back.assist, { putting: 'assist', dispersion: 0.8, tapInFt: 4, kidAssist: true, kidAssistMph: 60 });
   assert.deepEqual(fs.readdirSync(dir), ['arcade.json'], 'no temp files left behind');
 
   // reset wipes the progress and keeps the settings
@@ -1290,7 +1294,7 @@ test('an arcade.json from before v2 loads as it was, with three fresh challenges
     [s.enabled, s.unlimited, s.coins, s.xp, s.level, s.streak, s.bestStreak, s.shots, s.armed],
     [true, true, 420, 3200, 3, 2, 5, 40, 'rocket'],
   );
-  assert.deepEqual(s.assist, old.state.assist);
+  assert.deepEqual(s.assist, A.normalizeAssist(old.state.assist));
   assert.deepEqual(s.inventory, old.state.inventory);
   assert.deepEqual(s.history, old.state.history);
   const snap = s.snapshot();

@@ -4,8 +4,8 @@
 // How aiming works in this game: the swing is real, so the game only ever takes a DIRECTION
 // from the player (the aim offset, degrees left or right of the flag: POST /api/aim). The
 // distance is the swing's. What a player can also do is put a MARK on the aim line, as far
-// out as they like, and read how far away it is: a target they are choosing, never a power
-// setting and never limited by the club in hand. The mark lives on this screen only.
+// out as they like, and read how far away it is: a target they are choosing, never limited
+// by the club in hand. Kid Assist may use its yardage to calibrate speed.
 //
 //   markFromPoint(ball, baseAimDeg, point, limitDeg)   a click on the map -> { offsetDeg, distM }
 //   markPoint(ball, baseAimDeg, offsetDeg, distM)      where the mark sits -> { x, y }

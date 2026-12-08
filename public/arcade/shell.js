@@ -488,6 +488,11 @@ export class Shell {
         set: (v) => this._setAssist({ dispersion: +v }) },
       { id: 'tapin', label: 'TAP-INS GIVEN', value: String(near([0, 3, 5, 8], Number.isFinite(+a.tapInFt) ? +a.tapInFt : 3)), options: [['0', 'OFF'], ['3', U.feet(3, { up: true })], ['5', U.feet(5, { up: true })], ['8', U.feet(8, { up: true })]], hint: 'A BALL THIS CLOSE IS HOLED FOR YOU',   // v5:units
         set: (v) => this._setAssist({ tapInFt: +v }) },
+      { id: 'kidAssist', label: 'KID ASSIST · SOLO', value: a.kidAssist ? 'on' : 'off', options: [['off', 'OFF'], ['on', 'ON']], hint: 'SOLO ROUNDS ONLY · FULL SHOTS, NOT PUTTS',
+        set: (v) => this._setAssist({ kidAssist: v === 'on' }) },
+      { id: 'kidAssistMph', label: 'KID ASSIST SPEED', value: String(Math.max(10, Math.min(150, Math.round(Number.isFinite(+a.kidAssistMph) ? +a.kidAssistMph : 45)))),
+        options: Array.from({ length: 141 }, (_, i) => [String(i + 10), `${i + 10} MPH`]), hint: 'REFERENCE SPEED · 95% OF AIM MARK YARDAGE · PIN IF NO MARK · DEFAULT 45 MPH',
+        set: (v) => this._setAssist({ kidAssistMph: +v }) },
       { id: 'graphics', label: 'GRAPHICS', value: gfx.value, options: [['auto', 'AUTO'], ['ultra', 'ULTRA'], ['high', 'HIGH'], ['low', 'LOW']],
         set: (v) => gfx.btns.find((b) => b.dataset.value === v)?.click() },
       // v3:living how much moves through a stage and answers the game; the day moving on through a match (docs/living-world.md)

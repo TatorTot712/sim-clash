@@ -1144,6 +1144,28 @@ test('rematch: config() is what the same match starts from again', () => {
     players: [{ id: 'p1', name: 'Alex Sheppard', initials: 'AS', handicap: null }, { id: 'p2', name: 'Dave', initials: 'DA', handicap: null }],
     options: { format: 'bo3', stage: null, order: 'shuffle', tieRule: 'halve', powerups: 'unlimited', hazardLosesHole: true, putting: 'assist', stakes: 'rookie' },
   });
+
+  test('Kid Assist is per player and is preserved for the active turn and rematches', () => {
+    const players = [{ ...PLAYERS[0], kidAssist: true, kidAssistMph: 60 }, { ...PLAYERS[1] }];
+    const { match, g } = start({}, { players });
+    toPlay(match, g);
+    const shooter = match.beforeShot(g);
+    const state = match.state();
+    const config = match.config();
+    assert.equal(state.players.find((p) => p.id === 'p1').kidAssist, true);
+    assert.equal(state.players.find((p) => p.id === 'p1').kidAssistMph, 60);
+    assert.equal(state.players.find((p) => p.id === 'p2').kidAssist, undefined);
+    assert.equal(shooter.kidAssist, shooter.playerId === 'p1');
+    assert.equal(shooter.kidAssistMph, shooter.playerId === 'p1' ? 60 : undefined);
+    assert.equal(config.players.find((p) => p.id === 'p1').kidAssist, true);
+    assert.equal(config.players.find((p) => p.id === 'p1').kidAssistMph, 60);
+    assert.equal(config.players.find((p) => p.id === 'p2').kidAssist, undefined);
+    const again = createMatch({ game: g, players: config.players, tour: TOUR, random: rng(0.1), options: { ...config.options, catalogue: CATALOGUE } });
+    assert.deepEqual(
+      [again.state().players.find((p) => p.id === 'p1').kidAssist, again.state().players.find((p) => p.id === 'p1').kidAssistMph],
+      [true, 60],
+    );
+  });
   const again = createMatch({ game: g, players: cfg.players, tour: TOUR, random: rng(0.1), options: { ...cfg.options, catalogue: CATALOGUE } });
   const s = again.state();
   assert.notEqual(s.id, match.id);

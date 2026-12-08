@@ -93,6 +93,20 @@ test('undo, restart the hole, restart the match and the stray-ball mark, over HT
       const r = await post(`/api/match/${route}`);
       assert.deepEqual([r.status, r.ok], [409, false], `${route} with no match`);
     }
+    {
+      // Kid Assist belongs to a player, reaches the match state, and survives a restart.
+      let r = await post('/api/match/start', { playerIds: [a.id, b.id], format: 'quick', kidAssist: { [a.id]: true }, kidAssistMph: { [a.id]: 60 } });
+      assert.equal(r.ok, true, r.error);
+      await matchAt('intro');
+      let m = (await get('/api/match')).match;
+      assert.deepEqual([who(m, a.id).kidAssist, who(m, a.id).kidAssistMph, who(m, b.id).kidAssist], [true, 60, undefined]);
+      r = await post('/api/match/restart');
+      assert.equal(r.ok, true, r.error);
+      m = await matchAt('intro');
+      assert.deepEqual([who(m, a.id).kidAssist, who(m, a.id).kidAssistMph, who(m, b.id).kidAssist], [true, 60, undefined]);
+      await post('/api/match/abort');
+    }
+
     let r = await post('/api/match/start', { playerIds: [a.id, b.id], format: 'bo3' });
     assert.equal(r.ok, true, r.error);
     const firstId = r.match.id;

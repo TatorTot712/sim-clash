@@ -151,13 +151,17 @@ assists"; absent, `0` or `false`: nothing changes):
 
 ## Assists
 
-Stored in the arcade state (`assist`), applied whenever the layer is enabled.
+Stored in the arcade state (`assist`). Solo Kid Assist applies to full shots in scored solo
+rounds, independent of whether the arcade layer is enabled; match Kid Assist is set per
+player in the lobby.
 
 | Field | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `putting` | `'off'`, `'assist'`, `'easy'` | `'easy'` | How much a putt is helped ("Putting levels" below; the maths is `lib/putt-assist.js`). A match plays its own level |
 | `dispersion` | 0..1 | 0.6 | HLA and spin axis of every non-putt are multiplied by this (1 = the real ball, 0 = dead straight). Stacks with Laser |
 | `tapInFt` | 0..20, in 0.5 steps | 3 (8 until v6; a saved 8 from before is read once as 3, `FILE_VERSION` 3) | A ball that stops on the green this close is holed for +1 stroke, **in place of** `settings.gimmeFt`, and is played on into the cup. 0 = no tap-ins. The note reads `Tap-in inside 3 ft (+1)` |
+| `kidAssist` | `true` / `false` | `false` | Calibrates full-shot speed to carry about 95% of the aim mark yardage at the reference speed (or pin distance when no mark is set); putts are unchanged |
+| `kidAssistMph` | 10..150 mph, in 1 mph steps | 45 | Reference ball speed; softer and harder swings scale proportionally. Kid Assist changes speed only and preserves HLA |
 
 A putt is decided before the launch is modified, by the test `simulateShot` makes: ball
 on a green, VLA < 2, speed < 40 mph. Putts keep their own line.
@@ -561,7 +565,7 @@ day's wind 3 mph either side (the rest of the day's conditions kept).
 | --- | --- | --- |
 | `GET /api/arcade` | | the snapshot (below) |
 | `POST /api/arcade/arm` | `{ "id": "rocket" }` or `{ "id": null }` | `{ ok, armed, enabled, assist }`; 400 `{ ok: false, error, code }` with code `UNKNOWN_POWERUP`, `NOT_OWNED` or `TRICK_NEEDS_OPPONENT` |
-| `POST /api/arcade/settings` | `{ "enabled"?: boolean, "assist"?: { "putting"?, "dispersion"?, "tapInFt"? } }` | `{ ok, armed, enabled, assist }`; 400 with code `BAD_ASSIST` (numbers out of range are clamped, not refused) |
+| `POST /api/arcade/settings` | `{ "enabled"?: boolean, "assist"?: { "putting"?, "dispersion"?, "tapInFt"?, "kidAssist"?, "kidAssistMph"? } }` | `{ ok, armed, enabled, assist }`; 400 with code `BAD_ASSIST` (numbers out of range are clamped, not refused) |
 | `POST /api/arcade/reset` | | `{ ok: true }` |
 | `POST /api/drop` | | the rescue drop in solo play ("Play assists"): `{ ok, drop }`, 409 with none to take |
 
