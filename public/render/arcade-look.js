@@ -239,7 +239,7 @@ export const ARCADE_LOOK = {
 };
 
 // ---------------------------------------------------------------- themes
-export const THEMES = Object.freeze(['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'stadium']);
+export const THEMES = Object.freeze(['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'moon', 'stadium']);
 export const TIMES_OF_DAY = Object.freeze(['day', 'golden', 'dusk', 'night']);
 
 const word = (v) => String(v ?? '').trim().toLowerCase();
@@ -595,6 +595,49 @@ export const ARCADE_THEMES = Object.freeze({
         water: { reflect: 1, glint: 0.3 },
         turf: { glow: { lift: 0.36, edge: '#ff3df2', edgeGain: 2.2, greenEdge: '#3df2ff', greenEdgeGain: 2.4 } },
         grade: { bloom: { strength: 0.17, radius: 0.5, threshold: 1.3 }, saturation: 1.26, vignette: 0.32 },
+        props: { emissive: 1.0, self: 0.12 },
+      },
+    },
+  },
+
+  // Lunar Landing: a low-gravity night course across grey regolith and craters
+  moon: {
+    always: 'night',
+    look: {
+      palette: { base: '#a7aeb8', rough: '#8f98a5', wood: '#5e6673', range: '#b7bdc4', fairwayA: '#72a58e', fairwayB: '#668e7b', greenA: '#91bd9d', greenB: '#7faa8d', tee: '#7ca590', bunker: '#d9d8d2', water: '#101626' },
+      turf: { collar: '#a8c5a9', sand: '#cfd1d0', sandMix: 0.92, sandGain: 0.95, sandGlow: 0.18, stripeGain: 0.58, normalScale: 0.34, cliff: { a: '#7d8490', b: '#555d68', strataM: 2.8 }, glow: { lift: 0.18, edge: '#c8dcff', edgeGain: 0.8, greenEdge: '#e3ffe9', greenEdgeGain: 1.1 }, env: { rough: 'basalt', roughTileM: 5, roughDetail: 0.9, normal: 0.65 }, blades: { rough: false } },
+      water: { deep: '#080c18', shallow: '#202946', shallowReachM: 0.8, shallowMix: 0.45, foam: '#dfe9ff', foamM: 0.12, reflect: 0.85, glint: 0.7, chopMul: 0.12, sea: { deep: '#090d19', scatter: '#1b2540', shallow: '#283451', shallowReachM: 18, foamM: 1.2, reflect: 0.9 } },
+      light: { sunColor: '#dfeaff', sunAltitudeDeg: 48, sunIntensityMul: 0.82, environmentMul: 1.25, shadowRadiusMul: 3.0, fill: { sky: '#8faeff', ground: '#4a5366', intensity: 0.72 } },
+      fog: { color: '#11182a', colorMix: 1, densityMul: 0.65 },
+      sky: { preset: null, backgroundIntensity: 0.95, pano: null, far: null, air: null, ground: { island: null, hills: 0.18, woods: 0, straw: 0, vary: 0.25, color: '#747b86' } },
+      grade: { contrast: 1.08, saturation: 0.9, vignette: 0.28, bloom: { strength: 0.12, radius: 0.5, threshold: 1.35 }, shadows: '#17234d', highlights: '#dcecff', tint: 0.04, film: 0.12 },
+      trees: { species: 'pine', leaves: { pine: '#4d665f', fir: '#4d665f' }, leafMix: 0.8, leafGain: 1.1, scale: 1.0 },
+      flag: { colors: { cloth: '#f5f7ff', hem: '#9cc6ff', ink: '#17203a' }, glow: 0.35 },
+      trail: { color: '#b9d7ff', core: '#ffffff', gain: 1.8, headGlowPx: 38, outline: { color: '#10162b', strength: 0.5 } },
+      ball: { halo: { color: '#10162b', px: 42, alpha: 0.38 } },
+      props: { emissive: 0.9, self: 0.09 },
+    },
+    times: {
+      night: {
+        sky: {
+          pano: null,
+          far: [
+            { type: 'mountains', distM: 6200, heightM: 380, freq: 10, seed: 13, color: '#4e5664', top: '#aeb5bf', haze: 0.18 },
+            { type: 'mesas', distM: 2600, heightM: 180, freq: 8, seed: 21, color: '#696f79', top: '#9da5af', haze: 0.08 },
+          ],
+          air: { falloffM: 300, sunGlow: 0.08, densityMul: 0.55, sunTight: 14, colorMix: 0.8 },
+          paint: nightSky({
+            zenith: '#02040d', mid: '#07101f', horizon: '#182238', gain: 0.55,
+            glows: [{ color: '#7fa6d8', azDeg: 28, widthDeg: 90, heightDeg: 7, strength: 0.32 }],
+            disc: { azDeg: 28, altDeg: 34, color: '#eef7ff', sizeDeg: 4.2, strength: 4.8, halo: 0.28 },
+            stars: 1,
+            light: { sunColor: '#dfeaff', sunIntensity: 1.5, sunAzimuthDeg: 205, sunAltitudeDeg: 56, environmentIntensity: 1.1, exposure: 0.92, fogDensity: 0.00018 },
+          }),
+        },
+        light: { fill: { sky: '#91adff', ground: '#59627a', intensity: 0.78 } },
+        fog: { color: '#111827', colorMix: 1, densityMul: 0.7 },
+        turf: { glow: { lift: 0.22, edge: '#cfe1ff', edgeGain: 0.9, greenEdge: '#efffee', greenEdgeGain: 1.2 } },
+        grade: { bloom: { strength: 0.14, radius: 0.5, threshold: 1.32 }, vignette: 0.32 },
         props: { emissive: 1.0, self: 0.12 },
       },
     },

@@ -60,7 +60,7 @@ test('player one is always the orange-red, player two the blue, whatever the ord
 });
 
 test('every contract theme has stage colours and a silhouette; unknown themes fall back', () => {
-  for (const t of ['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'stadium']) {
+  for (const t of ['tropical', 'canyon', 'links', 'volcano', 'alpine', 'sakura', 'jungle', 'desert', 'neon', 'stadium', 'moon']) {
     assert.ok(THEMES[t] && THEMES[t].a && THEMES[t].b && THEMES[t].glow, t);
     assert.match(silhouette(t), /<svg class="mt-sil"[^>]*>.*<path/);
   }
