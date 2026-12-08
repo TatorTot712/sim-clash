@@ -301,6 +301,42 @@
         "prompt": "Seamless 360 degree cylindrical panorama strip, a skybox backdrop for a stylised video game with the stylised realism of a modern Nintendo golf game: believable light and atmosphere, bold saturated colour, slightly painterly. A perfectly straight level horizon line runs across the whole image at one fifth of the height from the bottom edge. Below the horizon only a cold deep blue-green sea with small whitecaps. Above it a dramatic maritime sky: bright clear blue with brilliant white sunlit clouds over most of the panorama, but along one third of the horizon a dark slate storm front with grey rain curtains and shafts of sunlight breaking through its edge. The sun sits in the left third, half way up the sky, a small bright disc behind a wisp of thin cloud. A few far low headlands and pale cliffs sit tiny on the horizon. No foreground objects, no people, no animals, no text, no logos, no real landmarks, no lens flare streaks, no vignette, no frame. The left edge and the right edge match exactly so the strip wraps around seamlessly."
       }
     },
+    "moon-night": {
+      "file": "sky/moon-night.webp",
+      "bytes": 217262,
+      "sha256": "0255bd93bac8200178b74540ab2b1014110b6fc6498040698784beb332efe8be",
+      "width": 8192,
+      "height": 2048,
+      "band": [-15, 75],
+      "sun": { "azDeg": 258.6, "altDeg": 38.9, "color": "#c1cde8" },
+      "haze": [
+        "#7378ae",
+        "#745d9c",
+        "#555d94",
+        "#5f81ba",
+        "#5b72a6",
+        "#4d75a0",
+        "#5d5a92",
+        "#6072a6",
+        "#5c7dad",
+        "#63659c",
+        "#546199",
+        "#6971bc",
+        "#6571ae",
+        "#5079a3",
+        "#615e98",
+        "#5e73a4"
+      ],
+      "horizon": "#606ea5",
+      "zenith": "#0a0936",
+      "ground": "#1c1c43",
+      "luma": 0.0552,
+      "source": {
+        "made": "generated for Sim Clash (moon stage reuse)",
+        "model": "nano_banana_2_1",
+        "note": "Night-sky panorama reused for Lunar Landing."
+      }
+    },
     "neon-night": {
       "file": "sky/neon-night.webp",
       "bytes": 217262,

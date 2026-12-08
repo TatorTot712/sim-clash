@@ -383,6 +383,7 @@ export const STAGES = [
   ['dragons-spine', "DRAGON'S SPINE"],
   ['sky-fortress', 'SKY FORTRESS'],
   ['summit-express', 'SUMMIT EXPRESS'],
+  ['lunar-landing', 'LUNAR LANDING'],
 ];
 
 const STAGE_LINES = STAGES.map(([id, name]) => line('stage', `stage-${id}`, name, [

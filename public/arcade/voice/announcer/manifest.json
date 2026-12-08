@@ -626,6 +626,13 @@
         "stage-summit-express-2.mp3"
       ]
     },
+    "stage-lunar-landing": {
+      "text": "LUNAR LANDING",
+      "files": [
+        "stage-lunar-landing-1.mp3",
+        "stage-lunar-landing-2.mp3"
+      ]
+    },
     "pu-rocket": {
       "text": "ROCKET BALL!",
       "files": [

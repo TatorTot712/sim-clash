@@ -639,7 +639,7 @@ const FLAG_MAX_ALL = 9;      // over every stage (19.3 % in the plain simulator,
 test('hole guard: with the assists on no stage has more than a few dead spots, sand always lets go, a dead spot is a free drop', { timeout: 600000 }, (t) => {
   const rows = stageIds().map((id) => auditStage(id, { assist: true, step: GUARD_STEP }));
   t.diagnostic(`\n${table(rows)}`);
-  assert.equal(rows.length, 15, 'the twelve stages and the three arenas');
+  assert.equal(rows.length, 16, 'the thirteen stages and the three arenas');
   const all = (k) => rows.reduce((s, r) => s + r[k], 0);
   assert.ok(100 * all('flagKilled') / all('flagSwings') <= FLAG_MAX_ALL, `${(100 * all('flagKilled') / all('flagSwings')).toFixed(1)} % of swings at the flag are stopped dead over all stages (at most ${FLAG_MAX_ALL})`);
   assert.ok(100 * all('dead') / all('spots') <= 2, `${(100 * all('dead') / all('spots')).toFixed(2)} % of all spots are dead`);

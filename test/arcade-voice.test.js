@@ -57,6 +57,7 @@ const STAGES = {
   'stage-bullseye-bay': 'BULLSEYE BAY', 'stage-thunder-dome': 'THUNDER DOME', 'stage-ice-pick': 'ICE PICK',
   // three more stages the hole streams built after the contract was written
   'stage-dragons-spine': "DRAGON'S SPINE", 'stage-sky-fortress': 'SKY FORTRESS', 'stage-summit-express': 'SUMMIT EXPRESS',
+  'stage-lunar-landing': 'LUNAR LANDING',
 };
 
 const POWERUPS = {
@@ -103,7 +104,7 @@ test('catalogue: the callout, match, stage and power-up sets are exactly the con
   const { LINES, LINE_IDS } = await lines();
   assert.equal(Object.keys(CALLOUTS).length, 30);
   assert.equal(Object.keys(MATCH).length, 41, "the contract's thirty-five and six added since");
-  assert.equal(Object.keys(STAGES).length, 15, "the contract's twelve and three added since");
+  assert.equal(Object.keys(STAGES).length, 16, "the contract's twelve, three added, and Lunar Landing");
   assert.equal(Object.keys(POWERUPS).length, 18);
   assert.deepEqual(group(LINES, 'callout'), CALLOUTS);
   assert.deepEqual(group(LINES, 'match'), MATCH);
@@ -115,7 +116,7 @@ test('catalogue: the callout, match, stage and power-up sets are exactly the con
   assert.deepEqual(group(LINES, 'bullseye'), BULLSEYE);
   assert.deepEqual(group(LINES, 'duel'), DUEL);
   assert.deepEqual(group(LINES, 'replay'), REPLAY);
-  assert.equal(LINES.length, 104 + 12 + 15 + 14 + 7 + 3);
+  assert.equal(LINES.length, 104 + 12 + 16 + 14 + 7 + 3);
   assert.equal(new Set(LINE_IDS).size, LINE_IDS.length, 'no id twice');
   for (const id of LINE_IDS) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, id);
 });

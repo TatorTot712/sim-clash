@@ -609,7 +609,16 @@ export const ARCADE_THEMES = Object.freeze({
       water: { deep: '#080c18', shallow: '#202946', shallowReachM: 0.8, shallowMix: 0.45, foam: '#dfe9ff', foamM: 0.12, reflect: 0.85, glint: 0.7, chopMul: 0.12, sea: { deep: '#090d19', scatter: '#1b2540', shallow: '#283451', shallowReachM: 18, foamM: 1.2, reflect: 0.9 } },
       light: { sunColor: '#dfeaff', sunAltitudeDeg: 48, sunIntensityMul: 0.82, environmentMul: 1.25, shadowRadiusMul: 3.0, fill: { sky: '#8faeff', ground: '#4a5366', intensity: 0.72 } },
       fog: { color: '#11182a', colorMix: 1, densityMul: 0.65 },
-      sky: { preset: null, backgroundIntensity: 0.95, pano: null, far: null, air: null, ground: { island: null, hills: 0.18, woods: 0, straw: 0, vary: 0.25, color: '#747b86' } },
+      sky: {
+        preset: null, backgroundIntensity: 0.95,
+        pano: { id: 'moon-night', gain: 1.1, envLuma: 0.18, envSun: 1.5, minSunAltDeg: 50, glare: { core: 0, halo: 0.6 } },
+        far: [
+          { type: 'mountains', distM: 6200, heightM: 380, freq: 10, seed: 13, color: '#4e5664', top: '#aeb5bf', haze: 0.18 },
+          { type: 'mesas', distM: 2600, heightM: 180, freq: 8, seed: 21, color: '#696f79', top: '#9da5af', haze: 0.08 },
+        ],
+        air: { falloffM: 300, sunGlow: 0.08, densityMul: 0.55, sunTight: 14, colorMix: 0.8 },
+        ground: { island: null, hills: 0.18, woods: 0, straw: 0, vary: 0.25, color: '#747b86' },
+      },
       grade: { contrast: 1.08, saturation: 0.9, vignette: 0.28, bloom: { strength: 0.12, radius: 0.5, threshold: 1.35 }, shadows: '#17234d', highlights: '#dcecff', tint: 0.04, film: 0.12 },
       trees: { species: 'pine', leaves: { pine: '#4d665f', fir: '#4d665f' }, leafMix: 0.8, leafGain: 1.1, scale: 1.0 },
       flag: { colors: { cloth: '#f5f7ff', hem: '#9cc6ff', ink: '#17203a' }, glow: 0.35 },
@@ -620,7 +629,7 @@ export const ARCADE_THEMES = Object.freeze({
     times: {
       night: {
         sky: {
-          pano: null,
+          pano: { id: 'moon-night', gain: 1.1, envLuma: 0.18, envSun: 1.5, minSunAltDeg: 50, glare: { core: 0, halo: 0.6 } },
           far: [
             { type: 'mountains', distM: 6200, heightM: 380, freq: 10, seed: 13, color: '#4e5664', top: '#aeb5bf', haze: 0.18 },
             { type: 'mesas', distM: 2600, heightM: 180, freq: 8, seed: 21, color: '#696f79', top: '#9da5af', haze: 0.08 },

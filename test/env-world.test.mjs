@@ -33,7 +33,7 @@ const themed = (theme, timeOfDay) => { const s = { look: 'arcade', geo: { arcade
 // the stages as they ship: theme and time of day (tools/arcade-holes; docs/arcade-look.md)
 const STAGES = [
   ['tropical', 'day'], ['canyon', 'golden'], ['links', 'day'], ['volcano', 'dusk'], ['alpine', 'day'], ['sakura', 'day'],
-  ['jungle', 'golden'], ['desert', 'golden'], ['neon', 'night'], ['stadium', 'night'], ['alpine', 'golden'],
+  ['jungle', 'golden'], ['desert', 'golden'], ['neon', 'night'], ['stadium', 'night'], ['alpine', 'golden'], ['moon', 'night'],
 ];
 
 test('the manifest names every sky and ground set, and the files on disk are those files', () => {
