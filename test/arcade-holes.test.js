@@ -2,7 +2,7 @@
 // Hand-designed arcade holes (tools/arcade-holes): the authoring helpers, the catalogue
 // (every hole file with a `stage` is its own single-hole course: the Clash Tour and the
 // tiebreak arenas), the tour manifest, the three original holes and the three-hole course,
-// and holes-c's three stages (Pharaoh's Gate, Midnight Mile, Thunder Dome). Built in
+// and the hand-authored stages (Pharaoh's Gate, Midnight Mile, Thunder Dome, Times Square Dash). Built in
 // memory and played through the real Game, the real surface lookup and terrain sampler,
 // and the server's activation path (offline: nothing here touches the network or the
 // repo's data dir). The other stages have their own files (arcade-holes-a / -b); here
@@ -414,6 +414,21 @@ test('stages: one hole, one world, with the contract\'s metadata in course.arcad
     [9, 'match', 9, 'neon', 'night'],
     [22, 'tiebreak', 2, 'stadium', 'night'],
   ]);
+});
+
+test('Times Square Dash: a short city par 4 is listed as an extra match stage', () => {
+  const { course, report } = BUILT['times-square-dash'];
+  const [hole] = course.holes;
+  const entry = CAT.tourManifest(BUILT_LIST).stages.find((stage) => stage.id === 'times-square-dash');
+  assert.ok(entry, 'the stage is available to the match picker');
+  assert.equal(course.arcade.order, 14);
+  assert.equal(hole.par, 4);
+  assert.ok(hole.lengthYd >= 220 && hole.lengthYd <= 240, `short par 4: ${hole.lengthYd} yd`);
+  assert.deepEqual(hole.routes.map((route) => route.id), ['safe', 'risky', 'rocket']);
+  assert.ok(course.props.some((prop) => prop.kind === 'billboard'));
+  assert.ok(course.life.some((event) => event.kind === 'cars'), 'traffic moves along the avenues');
+  assert.deepEqual(report.warnings, []);
+  playHole(newGame('times-square-dash'), 'Times Square Dash');
 });
 
 test('normalizeStage says what is wrong with a hole file\'s stage', () => {

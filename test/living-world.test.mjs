@@ -95,8 +95,8 @@ test('validateLife: what flies keeps off the line of play, and a pale bird furth
   assert.equal(LINE_CLEAR_M.white > LINE_CLEAR_M.air && LINE_CLEAR_M.air > LINE_CLEAR_M.ground, true);
 });
 
-test('all sixteen stages have a considered cast, and every entry keeps the rules', () => {
-  assert.equal(STAGES.length, 16);
+test('all seventeen stages have a considered cast, and every entry keeps the rules', () => {
+  assert.equal(STAGES.length, 17);
   for (const id of STAGES) {
     const st = stageOf(id);
     assert.ok(Array.isArray(st.life) && st.life.length >= 6, `${id}: a stage has at least six entries (${st.life.length})`);
